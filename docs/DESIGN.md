@@ -109,4 +109,39 @@ Defined in `src/index.css` via Tailwind v4 `@theme`:
 4. **Every interactive state complete:** Default, hover, `:focus-visible`, active, disabled, and empty states (including a helpful "Ingen biler opfylder alle dine krav" state that names which `Krav` are most restrictive and offers one-click relaxation).
 5. **Fluid, respectful motion:** Crisp spring/ease-out transitions (`150–250ms`) on drawers, score rings, and chart tooltips; fully disabled under `prefers-reduced-motion`.
 
-*(Note: `@design-director` appends the detailed "Visual Craft & Motion System" section below once visual components are authored.)*
+---
+
+## 6. Visual Craft & Motion System (`src/components/visuals/*`)
+
+Owned exclusively by `@design-director`. Every visual component is built to deliver a calm, tactile **Scandinavian Automotive Showroom** aesthetic (Polestar Studio / Volvo Studio / Apple Car Configurator restraint) with zero external runtime assets and zero decorative AI-slop.
+
+### Motion Thesis
+- **Focal moment:** The live Pareto decision loop — toggling a criterion smoothly sweeps each `MatchScoreRing` gauge arc (`640ms cubic-bezier(0.16, 1, 0.3, 1)`), updates the `SpecMeter` bars (`520ms`), and redraws the `ParetoValueChart` frontier + Smart Kompromis callout.
+- **Showroom atmosphere:** `HeroBackdrop` runs a single slow, GPU-composited overhead studio daylight sweep (`16s`, `transform: translate3d` + `opacity`) across a calibrated drafting floor grid.
+- **Hover discipline:** Card hover micro-elevation (`CarSilhouette` `.showroom-car-stage`, `260ms`) shifts only the inner SVG elevation layer (`translate3d(2px, -1.5px, 0)`) so pointer hit targets never flicker or slide away.
+- **Reduced motion (`prefers-reduced-motion: reduce`):** Defined in `src/components/visuals/visuals.css` and queried in `MatchScoreRing`: stops the daylight sweep and sweet-spot pulse halo, disables mount arc sweeps and spatial shifts, while keeping crisp color/state clarity intact.
+
+### Showroom Visual Component API
+
+1. **`CarSilhouette` + `extractCarVisualProps(car)`** (`src/components/visuals/CarSilhouette.tsx`)
+   - Studio-lit 280×112 vector elevations for all 7 `BodySilhouette` profiles (`suv`, `stationcar`, `hatchback`, `sedan`, `fastback`, `mpv`, `bybil`).
+   - Metallic studio paint gradient derived safely from `car.imageAccentColor`, acoustic cabin glazing, 5-spoke turbine alloy wheels, subtle ground contact shadow, and fuel-type floor light reflection (Nordic emerald for `el`, amber-gold for `phev`/`hybrid`, slate-blue for `benzin`/`diesel`).
+   - **Roof visual encoding:** `hasOpenableSunroof` draws a visibly tilted/vented glass sunroof panel (dashed highlight when `sunroofOptional`); `hasPanoramicGlass` draws a flush tinted glass roof arch.
+   - Props: `{ silhouette, fuelType, accentColor?, hasOpenableSunroof?, hasPanoramicGlass?, sunroofOptional?, size?: 'sm'|'md'|'lg'|'fluid', selected?, interactive?, label?, className? }`.
+
+2. **`MatchScoreRing`** (`src/components/visuals/MatchScoreRing.tsx`)
+   - Animated SVG precision gauge ring (`fulfilled / total`) with calibrated perimeter ticks when `total` is `2..12`, optional `nearMiss` amber continuation arc, and `tabular-nums` center readout.
+   - Semantic colors: Emerald (`100%`), Deep Spruce (`>= 75%`), Warm Amber (`50–74%` or `variant="compromise"`), Muted Slate (`< 50%` or `0`).
+   - Props: `{ fulfilled, total, nearMiss?, size?: 'sm'|'md'|'lg', variant?: 'default'|'compromise', showCaption?, animateOnMount?, className? }`.
+
+3. **`ParetoValueChart`** (`src/components/visuals/ParetoValueChart.tsx`)
+   - Interactive **Pris vs. opfyldte kriterier** SVG scatter & Pareto efficiency frontier chart plotting up to `maxPoints` (default `24`) matches while always retaining the base benchmark and all `compromises` alternatives.
+   - Visually highlights the **"Smart kompromis (-X %)"** savings band, draws a curved Bézier callout arrow with DKK & % savings pill from `baseMatch` to top `alternativeMatch`, and offers edge-aware hover/keyboard tooltips + click-to-jump (`onSelectCar(carId)`).
+   - Props: `{ matches, compromises?, selectedCarId?, onSelectCar?, compromiseMinSavingsPct?, maxPoints?, title?, className? }`.
+
+4. **`SpecMeter`, `RangeMeter`, `ChargeMeter`, `TrunkMeter`, `TowMeter`** (`src/components/visuals/SpecMeter.tsx`)
+   - Precision micro-visual spec bars (`tabular-nums`, Danish locale formatting): dual-layer WLTP + realistic range bar (`RangeMeter`, with `km/l` ICE fallback), 5-segment DC charging power gauge + `10–80 %` time (`ChargeMeter`), proportional luggage capacity bar + max/frunk context (`TrunkMeter`), and towing bar (`TowMeter`).
+
+5. **`HeroBackdrop` & `ShowroomHero`** (`src/components/visuals/HeroBackdrop.tsx`)
+   - Calibrated Scandinavian automotive studio backdrop for `"Find Ronni's næste bil"` — alabaster-to-stone cyclorama, radial-masked studio drafting grid, softbox daylight sweep, and subtle desktop elevation wireframe watermark.
+   - Use `<ShowroomHero title={getAppTitle()} subtitle={APP_CONFIG.SUBTITLE_DA} rightSlot={...} metaSlot={...} />` for the complete showroom header band (with zero eyebrow clutter above the H1), or `<HeroBackdrop standalone variant="compact" />` inside any custom header.

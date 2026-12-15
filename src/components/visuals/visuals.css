@@ -1,0 +1,101 @@
+/* Bespoke Scandinavian Automotive Showroom motion & surface styles
+ * Owned exclusively by @design-director (src/components/visuals/*).
+ * Strictly honors prefers-reduced-motion.
+ */
+
+@keyframes showroom-light-sweep {
+  0% {
+    transform: translate3d(-35%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.7;
+  }
+  82% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(135%, 0, 0) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+@keyframes pareto-pulse-ring {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.12;
+    transform: scale(1.24);
+  }
+}
+
+.showroom-sweep-beam {
+  animation: showroom-light-sweep 16s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.showroom-car-stage {
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .showroom-car-stage,
+.showroom-car-interactive:hover .showroom-car-stage {
+  transform: translate3d(2px, -1.5px, 0);
+}
+
+.match-ring-arc {
+  transition: stroke-dashoffset 640ms cubic-bezier(0.16, 1, 0.3, 1),
+    stroke 240ms ease;
+}
+
+.spec-meter-fill {
+  transition: width 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 200ms ease;
+}
+
+.pareto-point-hit {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 180ms ease;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pareto-point-hit:hover,
+.pareto-point-hit:focus-visible {
+  transform: scale(1.22);
+}
+
+.pareto-sweet-halo {
+  animation: pareto-pulse-ring 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .showroom-sweep-beam,
+  .pareto-sweet-halo {
+    animation: none !important;
+    opacity: 0.28;
+    transform: none !important;
+  }
+
+  .showroom-car-stage,
+  .match-ring-arc,
+  .spec-meter-fill,
+  .pareto-point-hit {
+    transition: none !important;
+  }
+
+  .group:hover .showroom-car-stage,
+  .showroom-car-interactive:hover .showroom-car-stage,
+  .pareto-point-hit:hover,
+  .pareto-point-hit:focus-visible {
+    transform: none !important;
+  }
+}
