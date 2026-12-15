@@ -21,10 +21,26 @@ import type {
   SortOption,
 } from '../types/criteria';
 import { formatDkk, formatNumberDa } from './formatDa';
+import { normalizeDanishText } from './searchSynonyms';
+
+export const BUNDLE_INCLUDED_SUFFIX = ' (inkl. i valgt pakke)';
 
 export interface ResolvedMarketPrice {
   basePriceDkk: number;
   priceBasis: PriceBasis;
+}
+
+export interface OptionPackageSummary {
+  /** Human-readable Danish package/option name (from noteDa or criterion shortLabelDa). */
+  nameDa: string;
+  /** Effective price charged for this package (already adjusted if used-car estimate). */
+  priceDkk: number;
+  /** All selected criteria fulfilled by this package. */
+  criteriaIds: CriterionId[];
+  /** Compact Danish labels for the criteria covered by this package. */
+  criteriaLabelsDa: string[];
+  /** True when priceDkk was estimated with 1-3 yr Danish used-car depreciation. */
+  isUsedEstimate: boolean;
 }
 
 export interface OptionPricingBreakdown {
@@ -34,24 +50,12 @@ export interface OptionPricingBreakdown {
   addedOptionsTotalDkk: number;
   effectivePriceDkk: number;
   addedOptions: AddedOption[];
-}
-
-/**
- * Computes a transparent Danish option-pricing breakdown for a MatchResult
- * (`Basispris` + line-by-line `addedOptions` -> `Samlet ca.-pris`).
- */
-export function getOptionPricingBreakdown(match: MatchResult): OptionPricingBreakdown {
-  const addedOptionsTotalDkk = match.addedOptions.reduce(
-    (sum, opt) => sum + opt.priceDkk,
-    0,
-  );
-  return {
-    hasRequiredOptions: match.addedOptions.length > 0,
-    basePriceDkk: match.basePriceDkk,
-    addedOptionsTotalDkk,
-    effectivePriceDkk: match.effectivePriceDkk,
-    addedOptions: match.addedOptions,
-  };
+  /** Distinct number of paid option packages (never double-counts 0-kr. bundled criteria). */
+  paidPackageCount: number;
+  /** True when priceBasis === 'used' and addedOptions were estimated with used-car depreciation. */
+  isUsedOptionEstimate: boolean;
+  /** Grouped distinct packages showing which criteria each package covers. */
+  packages: OptionPackageSummary[];
 }
 
 export interface BlockingCriterionSummary {
@@ -81,6 +85,96 @@ export function isCriterionFulfilled(status: CriterionStatus): boolean {
 }
 
 /**
+ * Adjusts a new-car factory option price for the selected market basis.
+ * On 1-3 year Danish used cars, factory comfort/tech packages typically retain ~50%
+ * residual value while towbars retain ~75%, rounded to nearest 500 kr.
+ */
+export function adjustOptionPriceForMarket(
+  rawPriceDkk: number,
+  featureKey: FeatureKey,
+  priceBasis: PriceBasis,
+): number {
+  const clean = Math.max(0, rawPriceDkk);
+  if (clean === 0 || priceBasis === 'new') {
+    return clean;
+  }
+  const factor = featureKey === 'towbarFactory' ? 0.75 : 0.5;
+  return Math.max(500, Math.round((clean * factor) / 500) * 500);
+}
+
+/**
+ * Computes a transparent Danish option-pricing breakdown for a MatchResult
+ * (`Basispris` + grouped packages -> `Samlet ca.-pris`), clearly distinguishing
+ * distinct paid packages from criteria bundled at 0 kr. inside a shared package.
+ */
+export function getOptionPricingBreakdown(match: MatchResult): OptionPricingBreakdown {
+  const addedOptionsTotalDkk = match.addedOptions.reduce(
+    (sum, opt) => sum + opt.priceDkk,
+    0,
+  );
+  const isUsedOptionEstimate =
+    match.priceBasis === 'used' && match.addedOptions.length > 0;
+
+  const packages: OptionPackageSummary[] = [];
+  const packageByNormNote = new Map<string, OptionPackageSummary>();
+
+  // First register paid packages
+  for (const opt of match.addedOptions) {
+    const isBundled = Boolean(opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX));
+    if (!isBundled) {
+      const cleanNote = opt.noteDa?.trim() ?? '';
+      const pkg: OptionPackageSummary = {
+        nameDa: cleanNote || opt.labelDa,
+        priceDkk: opt.priceDkk,
+        criteriaIds: [opt.criterionId],
+        criteriaLabelsDa: [opt.labelDa],
+        isUsedEstimate: isUsedOptionEstimate,
+      };
+      packages.push(pkg);
+      if (cleanNote) {
+        packageByNormNote.set(cleanNote.toLowerCase(), pkg);
+      }
+    }
+  }
+
+  // Attach 0-kr. bundled criteria onto their parent package
+  for (const opt of match.addedOptions) {
+    const isBundled = Boolean(opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX));
+    if (!isBundled) continue;
+
+    const baseNote = opt.noteDa!.slice(0, -BUNDLE_INCLUDED_SUFFIX.length).trim();
+    const parent = packageByNormNote.get(baseNote.toLowerCase());
+    if (parent) {
+      if (!parent.criteriaIds.includes(opt.criterionId)) {
+        parent.criteriaIds.push(opt.criterionId);
+        parent.criteriaLabelsDa.push(opt.labelDa);
+      }
+    } else {
+      packages.push({
+        nameDa: baseNote || opt.labelDa,
+        priceDkk: opt.priceDkk,
+        criteriaIds: [opt.criterionId],
+        criteriaLabelsDa: [opt.labelDa],
+        isUsedEstimate: isUsedOptionEstimate,
+      });
+    }
+  }
+
+  const paidPackageCount = packages.filter((p) => p.priceDkk > 0).length;
+
+  return {
+    hasRequiredOptions: match.addedOptions.length > 0,
+    basePriceDkk: match.basePriceDkk,
+    addedOptionsTotalDkk,
+    effectivePriceDkk: match.effectivePriceDkk,
+    addedOptions: match.addedOptions,
+    paidPackageCount: paidPackageCount || (match.addedOptions.length > 0 ? packages.length : 0),
+    isUsedOptionEstimate,
+    packages,
+  };
+}
+
+/**
  * Resolves the base price and price basis ('new' | 'used') for a car under the chosen MarketMode.
  * Returns null if the car is not eligible in the selected market mode.
  */
@@ -100,7 +194,7 @@ export function resolveMarketPrice(
       : null;
   }
 
-  // 'both': pick the lowest available price and tag priceBasis explicitly
+  // 'both': pick the lowest available base price
   if (car.priceNewDkk !== null && car.priceUsed1To3YrDkk !== null) {
     if (car.priceUsed1To3YrDkk < car.priceNewDkk) {
       return { basePriceDkk: car.priceUsed1To3YrDkk, priceBasis: 'used' };
@@ -119,7 +213,7 @@ export function resolveMarketPrice(
   return null;
 }
 
-function getNumericMetric(
+export function getNumericMetric(
   car: CarTrim,
   criterionId: CriterionId,
   effectivePriceDkk: number,
@@ -163,6 +257,8 @@ function getNumericMetric(
       return effectivePriceDkk;
     case 'warrantyYears':
       return car.warrantyYears;
+    case 'batteryWarrantyYears':
+      return car.batteryWarrantyYears;
     case 'monthlyOwnerTaxDkk':
       return car.monthlyOwnerTaxDkk;
     case 'minYear':
@@ -219,277 +315,13 @@ function formatNumericGap(
   return unitDa ? `${formatted} ${unitDa}` : formatted;
 }
 
-function registerOptionalFeature(
-  criterionDef: CriterionDefinition,
-  featureKey: FeatureKey,
-  availability: FeatureAvailability,
-  addedOptions: AddedOption[],
-  seenPaidBundles: Set<string>,
-): { optionPriceDkk: number; detailDa: string } {
-  const rawPrice = Math.max(0, availability.optionPriceDkk ?? 0);
-  const rawNote = availability.noteDa?.trim() ?? '';
-  const normNote = rawNote.toLowerCase();
-
-  // Deduplicate shared paid option packages (e.g. "Indgår i Plus-pakke" / "Vinterpakke")
-  if (rawPrice > 0 && normNote.length > 0 && seenPaidBundles.has(normNote)) {
-    addedOptions.push({
-      criterionId: criterionDef.id,
-      featureKey,
-      labelDa: criterionDef.shortLabelDa,
-      priceDkk: 0,
-      noteDa: `${rawNote} (inkl. i valgt pakke)`,
-    });
-    return {
-      optionPriceDkk: 0,
-      detailDa: `Tilvalg (inkl. i ${rawNote})`,
-    };
-  }
-
-  if (rawPrice > 0 && normNote.length > 0) {
-    seenPaidBundles.add(normNote);
-  }
-
-  addedOptions.push({
-    criterionId: criterionDef.id,
-    featureKey,
-    labelDa: criterionDef.shortLabelDa,
-    priceDkk: rawPrice,
-    noteDa: rawNote || undefined,
-  });
-
-  if (rawPrice > 0) {
-    return {
-      optionPriceDkk: rawPrice,
-      detailDa: rawNote
-        ? `Tilvalg (+${formatDkk(rawPrice)} · ${rawNote})`
-        : `Tilvalg (+${formatDkk(rawPrice)})`,
-    };
-  }
-
-  return {
-    optionPriceDkk: 0,
-    detailDa: rawNote ? `Tilvalg (${rawNote})` : 'Tilvalg',
-  };
-}
-
-function evaluateBooleanCriterion(
-  car: CarTrim,
-  selected: SelectedCriterion,
-  def: CriterionDefinition,
-  addedOptions: AddedOption[],
-  seenPaidBundles: Set<string>,
-): CriterionResult {
-  const featureKey = def.featureKey;
-  if (!featureKey) {
-    return {
-      criterionId: selected.criterionId,
-      status: 'missed',
-      detailDa: 'Ikke tilgængelig',
-      mustHave: selected.mustHave,
-    };
-  }
-
-  const desired = selected.value !== false;
-  const availability = car.features[featureKey];
-
-  // If a caller explicitly sets boolean criterion value to false ("ønsker ikke")
-  if (!desired) {
-    if (!availability || availability.status === 'unavailable') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'met',
-        detailDa: 'Ikke monteret',
-        mustHave: selected.mustHave,
-      };
-    }
-    if (availability.status === 'optional') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'met',
-        detailDa: 'Fravalgt tilvalg',
-        mustHave: selected.mustHave,
-      };
-    }
-    return {
-      criterionId: selected.criterionId,
-      status: 'missed',
-      detailDa: 'Standardudstyr (kan ikke fravælges)',
-      mustHave: selected.mustHave,
-    };
-  }
-
-  // Special Rule 1: panoramicFixedGlass ("Glastag / panorama") is also satisfied by an openable sunroof
-  if (featureKey === 'panoramicFixedGlass') {
-    const fixedGlass = car.features.panoramicFixedGlass;
-    const openable = car.features.sunroofOpenable;
-
-    if (fixedGlass?.status === 'standard') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'met',
-        detailDa: fixedGlass.noteDa ? `Standard (${fixedGlass.noteDa})` : 'Standard',
-        mustHave: selected.mustHave,
-      };
-    }
-    if (openable?.status === 'standard') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'met',
-        detailDa: 'Standard (åbneligt soltag)',
-        mustHave: selected.mustHave,
-      };
-    }
-
-    const fixedOptional = fixedGlass?.status === 'optional' ? fixedGlass : undefined;
-    const openableOptional = openable?.status === 'optional' ? openable : undefined;
-
-    if (fixedOptional || openableOptional) {
-      let chosenKey: FeatureKey = 'panoramicFixedGlass';
-      let chosenAvailability: FeatureAvailability;
-
-      if (fixedOptional && openableOptional) {
-        const fixedPrice = fixedOptional.optionPriceDkk ?? 0;
-        const openablePrice = openableOptional.optionPriceDkk ?? 0;
-        if (openablePrice < fixedPrice) {
-          chosenKey = 'sunroofOpenable';
-          chosenAvailability = openableOptional;
-        } else {
-          chosenKey = 'panoramicFixedGlass';
-          chosenAvailability = fixedOptional;
-        }
-      } else if (fixedOptional) {
-        chosenKey = 'panoramicFixedGlass';
-        chosenAvailability = fixedOptional;
-      } else {
-        chosenKey = 'sunroofOpenable';
-        chosenAvailability = openableOptional!;
-      }
-
-      const { optionPriceDkk, detailDa } = registerOptionalFeature(
-        def,
-        chosenKey,
-        chosenAvailability,
-        addedOptions,
-        seenPaidBundles,
-      );
-
-      return {
-        criterionId: selected.criterionId,
-        status: 'met_via_option',
-        detailDa,
-        optionPriceDkk,
-        mustHave: selected.mustHave,
-      };
-    }
-
-    return {
-      criterionId: selected.criterionId,
-      status: 'missed',
-      detailDa: fixedGlass?.noteDa ?? 'Ikke tilgængelig',
-      mustHave: selected.mustHave,
-    };
-  }
-
-  // Special Rule 2: sunroofOpenable ("Soltag der kan åbnes") — NEVER fulfilled by fixed glass,
-  // but honestly surfaces a 'near_miss' when the car has standard panoramicFixedGlass.
-  if (featureKey === 'sunroofOpenable') {
-    if (availability?.status === 'standard') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'met',
-        detailDa: availability.noteDa
-          ? `Standard (${availability.noteDa})`
-          : 'Standard',
-        mustHave: selected.mustHave,
-      };
-    }
-
-    if (availability?.status === 'optional') {
-      const { optionPriceDkk, detailDa } = registerOptionalFeature(
-        def,
-        'sunroofOpenable',
-        availability,
-        addedOptions,
-        seenPaidBundles,
-      );
-      return {
-        criterionId: selected.criterionId,
-        status: 'met_via_option',
-        detailDa,
-        optionPriceDkk,
-        mustHave: selected.mustHave,
-      };
-    }
-
-    const fixedGlass = car.features.panoramicFixedGlass;
-    if (fixedGlass?.status === 'standard') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'near_miss',
-        detailDa: 'Har fast panoramaglastag (kan ikke åbnes)',
-        mustHave: selected.mustHave,
-      };
-    }
-
-    if (fixedGlass?.status === 'optional') {
-      return {
-        criterionId: selected.criterionId,
-        status: 'missed',
-        detailDa:
-          availability?.noteDa ?? 'Kun fast panoramaglastag som tilvalg (kan ikke åbnes)',
-        mustHave: selected.mustHave,
-      };
-    }
-
-    return {
-      criterionId: selected.criterionId,
-      status: 'missed',
-      detailDa: availability?.noteDa ?? 'Ikke tilgængelig',
-      mustHave: selected.mustHave,
-    };
-  }
-
-  // Standard boolean feature evaluation
-  if (availability?.status === 'standard') {
-    return {
-      criterionId: selected.criterionId,
-      status: 'met',
-      detailDa: availability.noteDa ? `Standard (${availability.noteDa})` : 'Standard',
-      mustHave: selected.mustHave,
-    };
-  }
-
-  if (availability?.status === 'optional') {
-    const { optionPriceDkk, detailDa } = registerOptionalFeature(
-      def,
-      featureKey,
-      availability,
-      addedOptions,
-      seenPaidBundles,
-    );
-    return {
-      criterionId: selected.criterionId,
-      status: 'met_via_option',
-      detailDa,
-      optionPriceDkk,
-      mustHave: selected.mustHave,
-    };
-  }
-
-  return {
-    criterionId: selected.criterionId,
-    status: 'missed',
-    detailDa: availability?.noteDa ?? 'Ikke tilgængelig',
-    mustHave: selected.mustHave,
-  };
-}
-
-function evaluateNumericCriterion(
+export function evaluateNumericCriterion(
   car: CarTrim,
   selected: SelectedCriterion,
   def: CriterionDefinition,
   effectivePriceDkk: number,
   addedOptionsCount: number,
+  options?: { hasTowbarSelected?: boolean; priceBasis?: PriceBasis },
 ): CriterionResult {
   const target = typeof selected.value === 'number' ? selected.value : Number(selected.value);
   const actual = getNumericMetric(car, selected.criterionId, effectivePriceDkk);
@@ -513,6 +345,40 @@ function evaluateNumericCriterion(
 
   if (def.type === 'minNumber') {
     if (actual >= target) {
+      // Coupled towWeightKg <-> towbarFactory transparency note
+      if (
+        selected.criterionId === 'towWeightKg' &&
+        !options?.hasTowbarSelected &&
+        target > 0
+      ) {
+        const towbar = car.features.towbarFactory;
+        if (towbar?.status === 'optional') {
+          const towPrice = adjustOptionPriceForMarket(
+            towbar.optionPriceDkk ?? 0,
+            'towbarFactory',
+            options?.priceBasis ?? 'new',
+          );
+          const towSuffix =
+            towPrice > 0
+              ? ` (krog tilvalg: +${formatDkk(towPrice)})`
+              : ' (krog som tilvalg)';
+          return {
+            criterionId: selected.criterionId,
+            status: 'met',
+            detailDa: `${actualLabel}${towSuffix}`,
+            mustHave: selected.mustHave,
+          };
+        }
+        if (towbar?.status === 'standard') {
+          return {
+            criterionId: selected.criterionId,
+            status: 'met',
+            detailDa: `${actualLabel} (krog inkl.)`,
+            mustHave: selected.mustHave,
+          };
+        }
+      }
+
       return {
         criterionId: selected.criterionId,
         status: 'met',
@@ -625,6 +491,10 @@ function evaluateEnumMultiCriterion(
       actualValue = car.drivetrain;
       actualLabel = DRIVETRAIN_LABELS_DA[car.drivetrain];
       break;
+    case 'brand':
+      actualValue = car.brand;
+      actualLabel = car.brand;
+      break;
     default:
       return {
         criterionId: selected.criterionId,
@@ -634,7 +504,25 @@ function evaluateEnumMultiCriterion(
       };
   }
 
-  if (allowed.length === 0 || allowed.includes(actualValue)) {
+  if (allowed.length === 0) {
+    return {
+      criterionId: selected.criterionId,
+      status: 'met',
+      detailDa: actualLabel,
+      mustHave: selected.mustHave,
+    };
+  }
+
+  const isMatched =
+    selected.criterionId === 'brand'
+      ? allowed.some(
+          (val) =>
+            val === actualValue ||
+            normalizeDanishText(val) === normalizeDanishText(actualValue),
+        )
+      : allowed.includes(actualValue);
+
+  if (isMatched) {
     return {
       criterionId: selected.criterionId,
       status: 'met',
@@ -651,22 +539,360 @@ function evaluateEnumMultiCriterion(
   };
 }
 
+interface PendingOptionalSelection {
+  criterionIndex: number;
+  selected: SelectedCriterion;
+  def: CriterionDefinition;
+  featureKey: FeatureKey;
+  availability: FeatureAvailability;
+  /** Canonical deduplication key (bundleId > noteDa > featureKey). */
+  bundleKey: string;
+  /** Explicit bundleId (lowercased) if provided on FeatureAvailability. */
+  bundleId?: string;
+  /** Lowercased bundleIds strictly subsumed by this package. */
+  includesBundles: string[];
+  /** Adjusted price in DKK for the active priceBasis. */
+  adjustedPriceDkk: number;
+  noteDa: string;
+  mustHave: boolean;
+}
+
+interface ResolvedBundlesResult {
+  totalPriceDkk: number;
+  addedOptions: AddedOption[];
+  resultsByIndex: Map<number, CriterionResult>;
+}
+
+function getCanonicalBundleKey(
+  featureKey: FeatureKey,
+  availability: FeatureAvailability,
+): string {
+  const explicitBundle = availability.bundleId?.trim().toLowerCase();
+  if (explicitBundle) {
+    return `bundle:${explicitBundle}`;
+  }
+  const rawNote = availability.noteDa?.trim().toLowerCase();
+  if (rawNote) {
+    return `note:${rawNote}`;
+  }
+  return `key:${featureKey}`;
+}
+
 /**
- * Evaluates a single CarTrim against a SearchState.
- * Returns null if the car is not eligible for state.marketMode.
+ * Resolves a set of optional feature selections into order-independent bundle prices:
+ * - Groups by canonical bundleKey (`bundleId` > normalized `noteDa` > `featureKey`).
+ * - Charges `Math.max(...prices)` per bundle so user click order NEVER changes the price.
+ * - Resolves transitive `includesBundles` hierarchy so parent packages absorb sub-packages at 0 kr.
  */
-export function evaluateCar(car: CarTrim, state: SearchState): MatchResult | null {
-  const resolved = resolveMarketPrice(car, state.marketMode);
-  if (!resolved) {
-    return null;
+function resolveBundleSelections(
+  selections: readonly PendingOptionalSelection[],
+  priceBasis: PriceBasis,
+): ResolvedBundlesResult {
+  if (selections.length === 0) {
+    return {
+      totalPriceDkk: 0,
+      addedOptions: [],
+      resultsByIndex: new Map(),
+    };
   }
 
-  const { basePriceDkk, priceBasis } = resolved;
-  const addedOptions: AddedOption[] = [];
-  const seenPaidBundles = new Set<string>();
-  const criterionResults: Array<CriterionResult | undefined> = new Array(state.criteria.length);
+  interface BundleGroup {
+    bundleKey: string;
+    bundleIds: Set<string>;
+    includesBundles: Set<string>;
+    items: PendingOptionalSelection[];
+    maxPriceDkk: number;
+    repItem: PendingOptionalSelection;
+    displayNote: string;
+  }
 
-  // Pass 1: Evaluate all non-maxPriceDkk criteria first so option package pricing is settled
+  const groupMap = new Map<string, BundleGroup>();
+  const groups: BundleGroup[] = [];
+
+  for (const item of selections) {
+    let group = groupMap.get(item.bundleKey);
+    if (!group) {
+      group = {
+        bundleKey: item.bundleKey,
+        bundleIds: new Set<string>(),
+        includesBundles: new Set<string>(),
+        items: [],
+        maxPriceDkk: 0,
+        repItem: item,
+        displayNote: item.noteDa || item.def.shortLabelDa,
+      };
+      groupMap.set(item.bundleKey, group);
+      groups.push(group);
+    }
+
+    group.items.push(item);
+    if (item.bundleId) {
+      group.bundleIds.add(item.bundleId);
+    }
+    for (const inc of item.includesBundles) {
+      group.includesBundles.add(inc);
+    }
+    if (item.adjustedPriceDkk > group.maxPriceDkk) {
+      group.maxPriceDkk = item.adjustedPriceDkk;
+      group.repItem = item;
+      if (item.noteDa) {
+        group.displayNote = item.noteDa;
+      }
+    } else if (!group.repItem.noteDa && item.noteDa) {
+      group.displayNote = item.noteDa;
+    }
+  }
+
+  // Build map from explicit bundleId -> BundleGroup for hierarchical includesBundles lookup
+  const groupByBundleId = new Map<string, BundleGroup>();
+  for (const g of groups) {
+    for (const bid of g.bundleIds) {
+      groupByBundleId.set(bid, g);
+    }
+  }
+
+  // Compute transitive subsumption: if Group A includes bundleId X, and X includes Y,
+  // then both X and Y are subsumed by Group A (choosing highest-priced active ancestor).
+  const subsumedBy = new Map<BundleGroup, BundleGroup>();
+  for (const parent of groups) {
+    const queue = Array.from(parent.includesBundles);
+    const visited = new Set<string>(queue);
+
+    while (queue.length > 0) {
+      const childId = queue.shift()!;
+      const childGroup = groupByBundleId.get(childId);
+      if (!childGroup || childGroup === parent) continue;
+
+      const existingParent = subsumedBy.get(childGroup);
+      if (!existingParent || parent.maxPriceDkk > existingParent.maxPriceDkk) {
+        subsumedBy.set(childGroup, parent);
+      }
+
+      for (const grandChildId of childGroup.includesBundles) {
+        if (!visited.has(grandChildId)) {
+          visited.add(grandChildId);
+          queue.push(grandChildId);
+        }
+      }
+    }
+  }
+
+  // Prevent cycles (if A includes B and B includes A, keep the higher-priced group paid)
+  for (const [child, parent] of Array.from(subsumedBy.entries())) {
+    if (subsumedBy.get(parent) === child) {
+      if (parent.maxPriceDkk >= child.maxPriceDkk) {
+        subsumedBy.delete(parent);
+      } else {
+        subsumedBy.delete(child);
+      }
+    }
+  }
+
+  const addedOptions: AddedOption[] = [];
+  const resultsByIndex = new Map<number, CriterionResult>();
+  let totalPriceDkk = 0;
+
+  const estPrefix = priceBasis === 'used' ? 'ca. +' : '+';
+
+  // Emit parent (non-subsumed) groups first so addedOptions always lists paid packages before bundled items
+  const orderedGroups = [
+    ...groups.filter((g) => !subsumedBy.has(g)),
+    ...groups.filter((g) => subsumedBy.has(g)),
+  ];
+
+  for (const group of orderedGroups) {
+    const parentGroup = subsumedBy.get(group);
+
+    if (parentGroup) {
+      const parentName = parentGroup.displayNote;
+      for (const item of group.items) {
+        addedOptions.push({
+          criterionId: item.def.id,
+          featureKey: item.featureKey,
+          labelDa: item.def.shortLabelDa,
+          priceDkk: 0,
+          noteDa: `${parentName}${BUNDLE_INCLUDED_SUFFIX}`,
+        });
+        resultsByIndex.set(item.criterionIndex, {
+          criterionId: item.selected.criterionId,
+          status: 'met_via_option',
+          detailDa: `Tilvalg (inkl. i ${parentName})`,
+          optionPriceDkk: 0,
+          mustHave: item.mustHave,
+        });
+      }
+      continue;
+    }
+
+    // Active paid group: charge maxPriceDkk on repItem, 0 kr. on any co-bundled siblings
+    totalPriceDkk += group.maxPriceDkk;
+
+    for (const item of group.items) {
+      const isPrimary = item === group.repItem;
+      if (isPrimary) {
+        const rawNote = group.displayNote !== item.def.shortLabelDa ? group.displayNote : item.noteDa;
+        addedOptions.push({
+          criterionId: item.def.id,
+          featureKey: item.featureKey,
+          labelDa: item.def.shortLabelDa,
+          priceDkk: group.maxPriceDkk,
+          noteDa: rawNote || undefined,
+        });
+        const detailDa =
+          group.maxPriceDkk > 0
+            ? rawNote
+              ? `Tilvalg (${estPrefix}${formatDkk(group.maxPriceDkk)} · ${rawNote})`
+              : `Tilvalg (${estPrefix}${formatDkk(group.maxPriceDkk)})`
+            : rawNote
+              ? `Tilvalg (${rawNote})`
+              : 'Tilvalg';
+        resultsByIndex.set(item.criterionIndex, {
+          criterionId: item.selected.criterionId,
+          status: 'met_via_option',
+          detailDa,
+          optionPriceDkk: group.maxPriceDkk,
+          mustHave: item.mustHave,
+        });
+      } else {
+        const parentName = group.displayNote;
+        addedOptions.push({
+          criterionId: item.def.id,
+          featureKey: item.featureKey,
+          labelDa: item.def.shortLabelDa,
+          priceDkk: 0,
+          noteDa: `${parentName}${BUNDLE_INCLUDED_SUFFIX}`,
+        });
+        resultsByIndex.set(item.criterionIndex, {
+          criterionId: item.selected.criterionId,
+          status: 'met_via_option',
+          detailDa: `Tilvalg (inkl. i ${parentName})`,
+          optionPriceDkk: 0,
+          mustHave: item.mustHave,
+        });
+      }
+    }
+  }
+
+  return {
+    totalPriceDkk,
+    addedOptions,
+    resultsByIndex,
+  };
+}
+
+/**
+ * Exact 0/1 subset selection over distinct soft option bundles when maxPriceDkk is mustHave: true.
+ * Maximizes the number of fulfilled soft criteria while staying <= budgetTarget,
+ * breaking ties by lowest total price.
+ */
+function selectBudgetOptimalSoftOptions(
+  mandatoryOpts: readonly PendingOptionalSelection[],
+  softOpts: readonly PendingOptionalSelection[],
+  basePriceDkk: number,
+  budgetTarget: number,
+  priceBasis: PriceBasis,
+): PendingOptionalSelection[] {
+  if (softOpts.length === 0) return [];
+
+  // Group soft options by canonical bundleKey so co-bundled criteria toggle atomically
+  const softGroupsMap = new Map<string, PendingOptionalSelection[]>();
+  for (const opt of softOpts) {
+    const existing = softGroupsMap.get(opt.bundleKey);
+    if (existing) existing.push(opt);
+    else softGroupsMap.set(opt.bundleKey, [opt]);
+  }
+  const allSoftGroups = Array.from(softGroupsMap.values());
+
+  // First separate zero-marginal-cost soft groups (already covered by mandatoryOpts)
+  const mandatoryCost = resolveBundleSelections(mandatoryOpts, priceBasis).totalPriceDkk;
+  const freeSoft: PendingOptionalSelection[] = [];
+  const paidSoftGroups: PendingOptionalSelection[][] = [];
+
+  for (const grp of allSoftGroups) {
+    const withGrpCost = resolveBundleSelections([...mandatoryOpts, ...grp], priceBasis).totalPriceDkk;
+    if (withGrpCost <= mandatoryCost) {
+      freeSoft.push(...grp);
+    } else {
+      paidSoftGroups.push(grp);
+    }
+  }
+
+  if (paidSoftGroups.length === 0) {
+    return freeSoft;
+  }
+
+  const fixedBaseOpts = [...mandatoryOpts, ...freeSoft];
+
+  // Exact search for up to 14 distinct paid soft packages (2^14 = 16k max, real cars have 1-6)
+  if (paidSoftGroups.length <= 14) {
+    let bestCriteriaCount = freeSoft.length;
+    let bestTotalPrice = basePriceDkk + mandatoryCost;
+    let bestChosen: PendingOptionalSelection[] = freeSoft;
+
+    const totalMasks = 1 << paidSoftGroups.length;
+    for (let mask = 1; mask < totalMasks; mask += 1) {
+      const candidateSoft: PendingOptionalSelection[] = [...freeSoft];
+      for (let bit = 0; bit < paidSoftGroups.length; bit += 1) {
+        if ((mask & (1 << bit)) !== 0) {
+          candidateSoft.push(...paidSoftGroups[bit]!);
+        }
+      }
+
+      // Quick prune: if this subset can't beat or tie bestCriteriaCount, skip resolution
+      if (candidateSoft.length < bestCriteriaCount) continue;
+
+      const resolved = resolveBundleSelections([...mandatoryOpts, ...candidateSoft], priceBasis);
+      const totalPrice = basePriceDkk + resolved.totalPriceDkk;
+      if (totalPrice > budgetTarget) continue;
+
+      if (
+        candidateSoft.length > bestCriteriaCount ||
+        (candidateSoft.length === bestCriteriaCount && totalPrice < bestTotalPrice)
+      ) {
+        bestCriteriaCount = candidateSoft.length;
+        bestTotalPrice = totalPrice;
+        bestChosen = candidateSoft;
+      }
+    }
+
+    return bestChosen;
+  }
+
+  // Greedy fallback if a synthetic test ever creates >14 independent soft bundles
+  const sortedByValue = [...paidSoftGroups].sort((a, b) => {
+    const costA = Math.max(...a.map((i) => i.adjustedPriceDkk));
+    const costB = Math.max(...b.map((i) => i.adjustedPriceDkk));
+    return costA / a.length - costB / b.length;
+  });
+
+  const chosen: PendingOptionalSelection[] = [...freeSoft];
+  for (const grp of sortedByValue) {
+    const trial = [...fixedBaseOpts, ...chosen.filter((c) => !freeSoft.includes(c)), ...grp];
+    const resolved = resolveBundleSelections(trial, priceBasis);
+    if (basePriceDkk + resolved.totalPriceDkk <= budgetTarget) {
+      chosen.push(...grp);
+    }
+  }
+  return chosen;
+}
+
+function evaluateCarForPriceBasis(
+  car: CarTrim,
+  state: SearchState,
+  basePriceDkk: number,
+  priceBasis: PriceBasis,
+): MatchResult {
+  const criterionResults: Array<CriterionResult | undefined> = new Array(state.criteria.length);
+  const pendingOptionals: PendingOptionalSelection[] = [];
+
+  const hasActiveSunroofCriteria = state.criteria.some(
+    (c) => c.criterionId === 'sunroofOpenable' && c.value !== false,
+  );
+  const hasTowbarSelected = state.criteria.some(
+    (c) => c.criterionId === 'towbarFactory' && c.value !== false,
+  );
+
+  // Pass 1: Evaluate all non-maxPriceDkk criteria; collect optional features for order-independent bundle resolution
   for (let i = 0; i < state.criteria.length; i += 1) {
     const selected = state.criteria[i];
     if (!selected || selected.criterionId === 'maxPriceDkk') continue;
@@ -674,25 +900,312 @@ export function evaluateCar(car: CarTrim, state: SearchState): MatchResult | nul
     const def = CRITERIA_BY_ID[selected.criterionId];
     if (!def) continue;
 
-    if (def.type === 'boolean') {
-      criterionResults[i] = evaluateBooleanCriterion(
-        car,
+    if (def.type === 'enumMulti') {
+      criterionResults[i] = evaluateEnumMultiCriterion(car, selected);
+      continue;
+    }
+
+    if (def.type === 'minNumber' || def.type === 'maxNumber') {
+      criterionResults[i] = evaluateNumericCriterion(car, selected, def, basePriceDkk, 0, {
+        hasTowbarSelected,
+        priceBasis,
+      });
+      continue;
+    }
+
+    // Boolean feature criterion
+    const featureKey = def.featureKey;
+    if (!featureKey) {
+      criterionResults[i] = {
+        criterionId: selected.criterionId,
+        status: 'missed',
+        detailDa: 'Ikke tilgængelig',
+        mustHave: selected.mustHave,
+      };
+      continue;
+    }
+
+    const desired = selected.value !== false;
+    const availability = car.features[featureKey];
+
+    if (!desired) {
+      if (!availability || availability.status === 'unavailable') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'met',
+          detailDa: 'Ikke monteret',
+          mustHave: selected.mustHave,
+        };
+      } else if (availability.status === 'optional') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'met',
+          detailDa: 'Fravalgt tilvalg',
+          mustHave: selected.mustHave,
+        };
+      } else {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'missed',
+          detailDa: 'Standardudstyr (kan ikke fravælges)',
+          mustHave: selected.mustHave,
+        };
+      }
+      continue;
+    }
+
+    // Special Rule 1: panoramicFixedGlass ("Glastag / panorama") is also satisfied by an openable sunroof
+    if (featureKey === 'panoramicFixedGlass') {
+      const fixedGlass = car.features.panoramicFixedGlass;
+      const openable = car.features.sunroofOpenable;
+
+      if (fixedGlass?.status === 'standard') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'met',
+          detailDa: fixedGlass.noteDa ? `Standard (${fixedGlass.noteDa})` : 'Standard',
+          mustHave: selected.mustHave,
+        };
+        continue;
+      }
+      if (openable?.status === 'standard') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'met',
+          detailDa: 'Standard (åbneligt soltag)',
+          mustHave: selected.mustHave,
+        };
+        continue;
+      }
+
+      const fixedOptional = fixedGlass?.status === 'optional' ? fixedGlass : undefined;
+      const openableOptional = openable?.status === 'optional' ? openable : undefined;
+
+      if (fixedOptional || openableOptional) {
+        let chosenKey: FeatureKey = 'panoramicFixedGlass';
+        let chosenAvailability: FeatureAvailability;
+
+        // If user ALSO asked for sunroofOpenable and it's optional, share that exact sunroof
+        // so we NEVER double-charge glass roof + openable sunroof!
+        if (hasActiveSunroofCriteria && openableOptional) {
+          chosenKey = 'sunroofOpenable';
+          chosenAvailability = openableOptional;
+        } else if (fixedOptional && openableOptional) {
+          const fixedPrice = fixedOptional.optionPriceDkk ?? 0;
+          const openablePrice = openableOptional.optionPriceDkk ?? 0;
+          if (openablePrice < fixedPrice) {
+            chosenKey = 'sunroofOpenable';
+            chosenAvailability = openableOptional;
+          } else {
+            chosenKey = 'panoramicFixedGlass';
+            chosenAvailability = fixedOptional;
+          }
+        } else if (fixedOptional) {
+          chosenKey = 'panoramicFixedGlass';
+          chosenAvailability = fixedOptional;
+        } else {
+          chosenKey = 'sunroofOpenable';
+          chosenAvailability = openableOptional!;
+        }
+
+        pendingOptionals.push({
+          criterionIndex: i,
+          selected,
+          def,
+          featureKey: chosenKey,
+          availability: chosenAvailability,
+          bundleKey: getCanonicalBundleKey(chosenKey, chosenAvailability),
+          bundleId: chosenAvailability.bundleId?.trim().toLowerCase() || undefined,
+          includesBundles: (chosenAvailability.includesBundles ?? [])
+            .map((b) => b.trim().toLowerCase())
+            .filter(Boolean),
+          adjustedPriceDkk: adjustOptionPriceForMarket(
+            chosenAvailability.optionPriceDkk ?? 0,
+            chosenKey,
+            priceBasis,
+          ),
+          noteDa: chosenAvailability.noteDa?.trim() ?? '',
+          mustHave: selected.mustHave,
+        });
+        continue;
+      }
+
+      criterionResults[i] = {
+        criterionId: selected.criterionId,
+        status: 'missed',
+        detailDa: fixedGlass?.noteDa ?? 'Ikke tilgængelig',
+        mustHave: selected.mustHave,
+      };
+      continue;
+    }
+
+    // Special Rule 2: sunroofOpenable ("Soltag der kan åbnes")
+    if (featureKey === 'sunroofOpenable') {
+      if (availability?.status === 'standard') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'met',
+          detailDa: availability.noteDa
+            ? `Standard (${availability.noteDa})`
+            : 'Standard',
+          mustHave: selected.mustHave,
+        };
+        continue;
+      }
+
+      if (availability?.status === 'optional') {
+        pendingOptionals.push({
+          criterionIndex: i,
+          selected,
+          def,
+          featureKey: 'sunroofOpenable',
+          availability,
+          bundleKey: getCanonicalBundleKey('sunroofOpenable', availability),
+          bundleId: availability.bundleId?.trim().toLowerCase() || undefined,
+          includesBundles: (availability.includesBundles ?? [])
+            .map((b) => b.trim().toLowerCase())
+            .filter(Boolean),
+          adjustedPriceDkk: adjustOptionPriceForMarket(
+            availability.optionPriceDkk ?? 0,
+            'sunroofOpenable',
+            priceBasis,
+          ),
+          noteDa: availability.noteDa?.trim() ?? '',
+          mustHave: selected.mustHave,
+        });
+        continue;
+      }
+
+      const fixedGlass = car.features.panoramicFixedGlass;
+      if (fixedGlass?.status === 'standard') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'near_miss',
+          detailDa: 'Har fast panoramaglastag (kan ikke åbnes)',
+          mustHave: selected.mustHave,
+        };
+      } else if (fixedGlass?.status === 'optional') {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'missed',
+          detailDa:
+            availability?.noteDa ?? 'Kun fast panoramaglastag som tilvalg (kan ikke åbnes)',
+          mustHave: selected.mustHave,
+        };
+      } else {
+        criterionResults[i] = {
+          criterionId: selected.criterionId,
+          status: 'missed',
+          detailDa: availability?.noteDa ?? 'Ikke tilgængelig',
+          mustHave: selected.mustHave,
+        };
+      }
+      continue;
+    }
+
+    // Standard boolean feature evaluation
+    if (availability?.status === 'standard') {
+      criterionResults[i] = {
+        criterionId: selected.criterionId,
+        status: 'met',
+        detailDa: availability.noteDa ? `Standard (${availability.noteDa})` : 'Standard',
+        mustHave: selected.mustHave,
+      };
+    } else if (availability?.status === 'optional') {
+      pendingOptionals.push({
+        criterionIndex: i,
         selected,
         def,
-        addedOptions,
-        seenPaidBundles,
-      );
-    } else if (def.type === 'enumMulti') {
-      criterionResults[i] = evaluateEnumMultiCriterion(car, selected);
+        featureKey,
+        availability,
+        bundleKey: getCanonicalBundleKey(featureKey, availability),
+        bundleId: availability.bundleId?.trim().toLowerCase() || undefined,
+        includesBundles: (availability.includesBundles ?? [])
+          .map((b) => b.trim().toLowerCase())
+          .filter(Boolean),
+        adjustedPriceDkk: adjustOptionPriceForMarket(
+          availability.optionPriceDkk ?? 0,
+          featureKey,
+          priceBasis,
+        ),
+        noteDa: availability.noteDa?.trim() ?? '',
+        mustHave: selected.mustHave,
+      });
     } else {
-      criterionResults[i] = evaluateNumericCriterion(car, selected, def, basePriceDkk, 0);
+      criterionResults[i] = {
+        criterionId: selected.criterionId,
+        status: 'missed',
+        detailDa: availability?.noteDa ?? 'Ikke tilgængelig',
+        mustHave: selected.mustHave,
+      };
     }
   }
 
-  const optionsTotalDkk = addedOptions.reduce((sum, opt) => sum + opt.priceDkk, 0);
-  const effectivePriceDkk = basePriceDkk + optionsTotalDkk;
+  // Resolve optional packages — with "Budget-fælden" protection when maxPriceDkk is mustHave: true!
+  const hardBudgetCriterion = state.criteria.find(
+    (c) => c.criterionId === 'maxPriceDkk' && c.mustHave,
+  );
+  const hardBudgetTarget =
+    hardBudgetCriterion !== undefined
+      ? typeof hardBudgetCriterion.value === 'number'
+        ? hardBudgetCriterion.value
+        : Number(hardBudgetCriterion.value)
+      : null;
 
-  // Pass 2: Evaluate maxPriceDkk against effectivePriceDkk (base price + added option packages)
+  let chosenOptionals: PendingOptionalSelection[] = pendingOptionals;
+  const omittedForBudget = new Set<PendingOptionalSelection>();
+
+  if (
+    hardBudgetTarget !== null &&
+    Number.isFinite(hardBudgetTarget) &&
+    pendingOptionals.length > 0
+  ) {
+    const mandatoryOpts = pendingOptionals.filter((o) => o.mustHave);
+    const softOpts = pendingOptionals.filter((o) => !o.mustHave);
+
+    const mandatoryCost = resolveBundleSelections(mandatoryOpts, priceBasis).totalPriceDkk;
+    if (basePriceDkk + mandatoryCost <= hardBudgetTarget && softOpts.length > 0) {
+      const fullCost = resolveBundleSelections(pendingOptionals, priceBasis).totalPriceDkk;
+      if (basePriceDkk + fullCost > hardBudgetTarget) {
+        const optimalSoft = selectBudgetOptimalSoftOptions(
+          mandatoryOpts,
+          softOpts,
+          basePriceDkk,
+          hardBudgetTarget,
+          priceBasis,
+        );
+        const optimalSet = new Set(optimalSoft);
+        chosenOptionals = [...mandatoryOpts, ...optimalSoft];
+        for (const opt of softOpts) {
+          if (!optimalSet.has(opt)) {
+            omittedForBudget.add(opt);
+          }
+        }
+      }
+    }
+  }
+
+  const resolvedBundles = resolveBundleSelections(chosenOptionals, priceBasis);
+  for (const [idx, res] of resolvedBundles.resultsByIndex.entries()) {
+    criterionResults[idx] = res;
+  }
+
+  // Mark soft optional features omitted to keep hard budget
+  for (const omitted of omittedForBudget) {
+    const pricePart =
+      omitted.adjustedPriceDkk > 0 ? ` (+${formatDkk(omitted.adjustedPriceDkk)})` : '';
+    criterionResults[omitted.criterionIndex] = {
+      criterionId: omitted.selected.criterionId,
+      status: 'missed',
+      detailDa: `Tilvalg${pricePart} udeladt for at holde budgettet på ${formatDkk(hardBudgetTarget!)}`,
+      mustHave: omitted.mustHave,
+    };
+  }
+
+  const addedOptions = resolvedBundles.addedOptions;
+  const effectivePriceDkk = basePriceDkk + resolvedBundles.totalPriceDkk;
+
+  // Pass 2: Evaluate maxPriceDkk against final effectivePriceDkk
   for (let i = 0; i < state.criteria.length; i += 1) {
     const selected = state.criteria[i];
     if (!selected || selected.criterionId !== 'maxPriceDkk') continue;
@@ -744,10 +1257,151 @@ export function evaluateCar(car: CarTrim, state: SearchState): MatchResult | nul
   };
 }
 
+/**
+ * Evaluates a single CarTrim against a SearchState.
+ * Returns null if the car is not eligible for state.marketMode.
+ *
+ * In 'both' mode, evaluates both 'new' and 'used' with full option pricing & budget
+ * optimization and selects the superior / cheaper effective result (never showing a
+ * used car with options at a higher price than the brand-new car).
+ */
+export function evaluateCar(car: CarTrim, state: SearchState): MatchResult | null {
+  if (state.marketMode === 'new') {
+    if (car.priceNewDkk === null) return null;
+    return evaluateCarForPriceBasis(car, state, car.priceNewDkk, 'new');
+  }
+
+  if (state.marketMode === 'used') {
+    if (car.priceUsed1To3YrDkk === null) return null;
+    return evaluateCarForPriceBasis(car, state, car.priceUsed1To3YrDkk, 'used');
+  }
+
+  // 'both': evaluate every available basis and pick the best effective outcome
+  const newEval =
+    car.priceNewDkk !== null
+      ? evaluateCarForPriceBasis(car, state, car.priceNewDkk, 'new')
+      : null;
+  const usedEval =
+    car.priceUsed1To3YrDkk !== null
+      ? evaluateCarForPriceBasis(car, state, car.priceUsed1To3YrDkk, 'used')
+      : null;
+
+  if (!newEval && !usedEval) return null;
+  if (!newEval) return usedEval;
+  if (!usedEval) return newEval;
+
+  if (newEval.passedMustHaves !== usedEval.passedMustHaves) {
+    return newEval.passedMustHaves ? newEval : usedEval;
+  }
+  if (newEval.fulfilledCount !== usedEval.fulfilledCount) {
+    return newEval.fulfilledCount > usedEval.fulfilledCount ? newEval : usedEval;
+  }
+  // Pick strictly lower effectivePriceDkk (tie-break to 'new' for full warranty)
+  return usedEval.effectivePriceDkk < newEval.effectivePriceDkk ? usedEval : newEval;
+}
+
+const GAP_SENSITIVE_MIN_CRITERIA = new Set<CriterionId>([
+  'trunkLiters',
+  'trunkMaxLiters',
+  'towWeightKg',
+  'wltpRangeKm',
+  'realWorldRangeKm',
+  'seats',
+  'isofixCount',
+]);
+
+/**
+ * Computes a proximity ratio (0..1) for a missed numeric criterion, or null if not applicable.
+ * Used to penalize absurdly huge shortfalls (e.g. 231 L microcar vs 500 L requirement = 0.46).
+ */
+export function getNumericShortfallRatio(
+  car: CarTrim,
+  criterionId: CriterionId,
+  target: number,
+  effectivePriceDkk: number,
+): number | null {
+  if (!Number.isFinite(target) || target <= 0) return null;
+  const def = CRITERIA_BY_ID[criterionId];
+  if (!def) return null;
+  const actual = getNumericMetric(car, criterionId, effectivePriceDkk);
+  if (actual === undefined || actual === null || !Number.isFinite(actual)) {
+    return 0;
+  }
+
+  if (def.type === 'minNumber') {
+    return Math.max(0, Math.min(1, actual / target));
+  }
+  if (def.type === 'maxNumber') {
+    if (actual <= target) return 1;
+    return Math.max(0, Math.min(1, target / actual));
+  }
+  return null;
+}
+
+/**
+ * Hardened "Mest værdi for pengene" score:
+ * - Rewards fulfillment ratio quadratically (so 7/8 strongly beats cheap 3/8 microcars).
+ * - Heavily penalizes severe numeric shortfalls (< 65% of target on trunk, tow, range, seats, ISOFIX).
+ * - Normalizes cleanly against effectivePriceDkk.
+ */
+export function computeValueScore(
+  match: MatchResult,
+  criteria?: readonly SelectedCriterion[],
+): number {
+  const safePrice = Math.max(match.effectivePriceDkk, 100_000);
+  if (match.totalCount === 0) {
+    return 1_000_000 / safePrice;
+  }
+
+  const ratio = (match.fulfilledCount + match.nearMissCount * 0.25) / match.totalCount;
+  let penaltyMultiplier = 1;
+
+  if (criteria && criteria.length > 0) {
+    const criteriaById = new Map(criteria.map((c) => [c.criterionId, c]));
+    for (const cr of match.criterionResults) {
+      if (isCriterionFulfilled(cr.status) || cr.status === 'near_miss') continue;
+      if (!GAP_SENSITIVE_MIN_CRITERIA.has(cr.criterionId)) continue;
+
+      const sel = criteriaById.get(cr.criterionId);
+      if (!sel || typeof sel.value !== 'number') continue;
+
+      const prox = getNumericShortfallRatio(
+        match.car,
+        cr.criterionId,
+        sel.value,
+        match.effectivePriceDkk,
+      );
+      if (prox !== null && prox < 0.65) {
+        // Severe mismatch (e.g. 231 L vs 500 L or 0 kg vs 1500 kg)
+        penaltyMultiplier *= Math.max(0.2, prox * 0.65);
+      }
+    }
+  }
+
+  return ((ratio * ratio * penaltyMultiplier) * 1_000_000) / safePrice;
+}
+
+/**
+ * Transitive best_match comparator:
+ * 1. fulfilledCount DESC
+ * 2. effectivePriceDkk ASC with a gentle capped near-miss tie-break bonus (max 15.000 kr.
+ *    equivalent, 10.000 kr. per near_miss) — prevents 200.000 kr. price inversions while
+ *    still letting a near-miss car within ~10-15k beat an otherwise equal car.
+ * 3. effectivePriceDkk ASC
+ * 4. nearMissCount DESC
+ * 5. warrantyYears DESC
+ */
 function compareBestMatch(a: MatchResult, b: MatchResult): number {
   if (b.fulfilledCount !== a.fulfilledCount) {
     return b.fulfilledCount - a.fulfilledCount;
   }
+
+  const rankPriceA = a.effectivePriceDkk - Math.min(a.nearMissCount * 10_000, 15_000);
+  const rankPriceB = b.effectivePriceDkk - Math.min(b.nearMissCount * 10_000, 15_000);
+  if (rankPriceA !== rankPriceB) {
+    return rankPriceA - rankPriceB;
+  }
+
   if (b.nearMissCount !== a.nearMissCount) {
     return b.nearMissCount - a.nearMissCount;
   }

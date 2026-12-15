@@ -3,6 +3,7 @@ import './visuals.css';
 
 export type MatchScoreRingSize = 'sm' | 'md' | 'lg';
 export type MatchScoreRingVariant = 'default' | 'compromise';
+export type MatchScoreRingSurface = 'light' | 'dark';
 
 export interface MatchScoreRingProps {
   /** Number of fulfilled criteria (met + met_via_option). */
@@ -15,6 +16,8 @@ export interface MatchScoreRingProps {
   size?: MatchScoreRingSize;
   /** Optional tone override for compromise cards. */
   variant?: MatchScoreRingVariant;
+  /** Surface context: 'light' (cards, default) or 'dark' (obsidian showcase). */
+  surface?: MatchScoreRingSurface;
   /** Show a concise Danish caption ("opfyldt") beneath the fraction (best at lg). */
   showCaption?: boolean;
   /** Disable initial mount sweep animation. */
@@ -34,26 +37,26 @@ interface RingDimensions {
 const SIZE_SPEC: Record<MatchScoreRingSize, RingDimensions> = {
   sm: {
     px: 44,
-    stroke: 3.25,
-    tickInner: 19.5,
+    stroke: 3.4,
+    tickInner: 19.4,
     tickOuter: 21,
-    numClass: 'text-[13px] font-semibold leading-none',
+    numClass: 'text-[13px] font-bold leading-none',
     denClass: 'text-[10px] font-medium leading-none',
   },
   md: {
     px: 56,
-    stroke: 3.75,
-    tickInner: 25,
+    stroke: 3.9,
+    tickInner: 24.8,
     tickOuter: 26.8,
-    numClass: 'text-[15px] font-semibold leading-none',
+    numClass: 'text-[15.5px] font-bold leading-none',
     denClass: 'text-[11px] font-medium leading-none',
   },
   lg: {
     px: 72,
-    stroke: 4.5,
-    tickInner: 32.2,
+    stroke: 4.6,
+    tickInner: 32,
     tickOuter: 34.4,
-    numClass: 'text-[19px] font-semibold leading-none',
+    numClass: 'text-[20px] font-bold leading-none',
     denClass: 'text-[12px] font-medium leading-none',
   },
 };
@@ -62,18 +65,25 @@ function getScorePalette(
   fulfilled: number,
   total: number,
   variant: MatchScoreRingVariant,
+  surface: MatchScoreRingSurface,
 ): {
   stroke: string;
   track: string;
   textClass: string;
+  denClass: string;
   tickActive: string;
+  tickIdle: string;
 } {
+  const isDark = surface === 'dark';
+
   if (total <= 0) {
     return {
-      stroke: '#9AA8A2',
-      track: '#E6EBE5',
-      textClass: 'text-ink-muted',
-      tickActive: '#9AA8A2',
+      stroke: isDark ? '#64748B' : '#94A3B8',
+      track: isDark ? 'rgba(255,255,255,0.1)' : '#E5EAE6',
+      textClass: isDark ? 'text-slate-400' : 'text-ink-muted',
+      denClass: isDark ? 'text-slate-500' : 'text-ink-muted',
+      tickActive: '#64748B',
+      tickIdle: isDark ? 'rgba(255,255,255,0.18)' : '#CBD5CE',
     };
   }
 
@@ -81,45 +91,55 @@ function getScorePalette(
 
   if (variant === 'compromise') {
     return {
-      stroke: '#B4690E',
-      track: '#F4E7CC',
-      textClass: 'text-amber-ink',
-      tickActive: '#B4690E',
+      stroke: isDark ? '#FF6B2C' : '#EA580C',
+      track: isDark ? 'rgba(255,90,31,0.18)' : '#FFEDD5',
+      textClass: isDark ? 'text-[#FF854F]' : 'text-[#C2410C]',
+      denClass: isDark ? 'text-slate-400' : 'text-ink-muted',
+      tickActive: isDark ? '#FF6B2C' : '#EA580C',
+      tickIdle: isDark ? 'rgba(255,255,255,0.16)' : '#FED7AA',
     };
   }
 
   if (fulfilled >= total) {
     return {
-      stroke: '#16593C',
-      track: '#DFEFE7',
-      textClass: 'text-met-ink',
-      tickActive: '#16593C',
+      stroke: isDark ? '#10B981' : '#059669',
+      track: isDark ? 'rgba(16,185,129,0.18)' : '#D1FAE5',
+      textClass: isDark ? 'text-[#34D399]' : 'text-[#047857]',
+      denClass: isDark ? 'text-slate-400' : 'text-ink-muted',
+      tickActive: isDark ? '#10B981' : '#059669',
+      tickIdle: isDark ? 'rgba(255,255,255,0.18)' : '#A7F3D0',
     };
   }
 
   if (ratio >= 0.75) {
     return {
-      stroke: '#14453D',
-      track: '#E1ECE8',
-      textClass: 'text-spruce-700',
-      tickActive: '#1D5E53',
+      stroke: isDark ? '#14B8A6' : '#0F766E',
+      track: isDark ? 'rgba(20,184,166,0.16)' : '#CCFBF1',
+      textClass: isDark ? 'text-[#2DD4BF]' : 'text-[#0F766E]',
+      denClass: isDark ? 'text-slate-400' : 'text-ink-muted',
+      tickActive: isDark ? '#14B8A6' : '#0F766E',
+      tickIdle: isDark ? 'rgba(255,255,255,0.16)' : '#CBD5E1',
     };
   }
 
   if (ratio >= 0.5) {
     return {
-      stroke: '#B4690E',
-      track: '#F5EAD3',
-      textClass: 'text-amber-ink',
-      tickActive: '#B4690E',
+      stroke: isDark ? '#F59E0B' : '#D97706',
+      track: isDark ? 'rgba(245,158,11,0.18)' : '#FEF3C7',
+      textClass: isDark ? 'text-[#FBBF24]' : 'text-[#B45309]',
+      denClass: isDark ? 'text-slate-400' : 'text-ink-muted',
+      tickActive: isDark ? '#F59E0B' : '#D97706',
+      tickIdle: isDark ? 'rgba(255,255,255,0.16)' : '#FDE68A',
     };
   }
 
   return {
-    stroke: '#62726B',
-    track: '#E6EBE5',
-    textClass: 'text-ink-secondary',
-    tickActive: '#62726B',
+    stroke: isDark ? '#94A3B8' : '#64748B',
+    track: isDark ? 'rgba(255,255,255,0.1)' : '#E2E8F0',
+    textClass: isDark ? 'text-slate-300' : 'text-ink-secondary',
+    denClass: isDark ? 'text-slate-500' : 'text-ink-muted',
+    tickActive: isDark ? '#94A3B8' : '#64748B',
+    tickIdle: isDark ? 'rgba(255,255,255,0.14)' : '#CBD5E1',
   };
 }
 
@@ -136,6 +156,7 @@ export function MatchScoreRing({
   nearMiss = 0,
   size = 'md',
   variant = 'default',
+  surface = 'light',
   showCaption = false,
   animateOnMount = true,
   className = '',
@@ -172,7 +193,7 @@ export function MatchScoreRing({
   const fulfilledOffset = circumference * (1 - activeFulfilledRatio);
   const nearMissOffset = circumference * (1 - activeNearMissRatio);
 
-  const palette = getScorePalette(safeFulfilled, safeTotal, variant);
+  const palette = getScorePalette(safeFulfilled, safeTotal, variant, surface);
 
   const ariaLabel =
     safeTotal === 0
@@ -198,7 +219,7 @@ export function MatchScoreRing({
         className="block -rotate-90"
         aria-hidden="true"
       >
-        {/* Subtle precision dial ticks */}
+        {/* Subtle precision instrument dial ticks */}
         {showTicks &&
           Array.from({ length: safeTotal }).map((_, idx) => {
             const angle = (idx / safeTotal) * 2 * Math.PI;
@@ -214,9 +235,9 @@ export function MatchScoreRing({
                 y1={y1}
                 x2={x2}
                 y2={y2}
-                stroke={isLit ? palette.tickActive : '#C8D1C7'}
-                strokeOpacity={isLit ? 0.55 : 0.45}
-                strokeWidth="1"
+                stroke={isLit ? palette.tickActive : palette.tickIdle}
+                strokeOpacity={isLit ? 0.72 : 0.5}
+                strokeWidth="1.15"
                 strokeLinecap="round"
               />
             );
@@ -239,8 +260,8 @@ export function MatchScoreRing({
             cy={center}
             r={radius}
             fill="none"
-            stroke="#D99B38"
-            strokeOpacity="0.65"
+            stroke="#F59E0B"
+            strokeOpacity="0.72"
             strokeWidth={spec.stroke}
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -269,19 +290,21 @@ export function MatchScoreRing({
       {/* Center tabular numeral readout */}
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center tabular-nums">
         {safeTotal === 0 ? (
-          <span className="text-xs font-medium text-ink-muted">–</span>
+          <span className={`text-xs font-medium ${palette.textClass}`}>–</span>
         ) : (
           <>
             <div className="flex items-baseline gap-[1px]">
               <span className={`${spec.numClass} ${palette.textClass}`}>
                 {safeFulfilled}
               </span>
-              <span className={`${spec.denClass} text-ink-muted`}>
+              <span className={`${spec.denClass} ${palette.denClass}`}>
                 /{safeTotal}
               </span>
             </div>
             {showCaption && size === 'lg' && (
-              <span className="mt-0.5 text-[9.5px] font-medium tracking-wide text-ink-muted">
+              <span
+                className={`mt-0.5 text-[9.5px] font-medium tracking-wide ${palette.denClass}`}
+              >
                 opfyldt
               </span>
             )}

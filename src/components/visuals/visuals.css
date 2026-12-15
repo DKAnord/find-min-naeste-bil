@@ -1,24 +1,24 @@
-/* Bespoke Scandinavian Automotive Showroom motion & surface styles
+/* Bespoke Awwwards Modern Automotive Showroom motion & surface styles (V2)
  * Owned exclusively by @design-director (src/components/visuals/*).
  * Strictly honors prefers-reduced-motion.
  */
 
 @keyframes showroom-light-sweep {
   0% {
-    transform: translate3d(-35%, 0, 0) skewX(-18deg);
+    transform: translate3d(-40%, 0, 0) skewX(-20deg);
     opacity: 0;
   }
   18% {
-    opacity: 0.55;
+    opacity: 0.6;
   }
   50% {
-    opacity: 0.7;
+    opacity: 0.8;
   }
   82% {
     opacity: 0.45;
   }
   100% {
-    transform: translate3d(135%, 0, 0) skewX(-18deg);
+    transform: translate3d(145%, 0, 0) skewX(-20deg);
     opacity: 0;
   }
 }
@@ -26,27 +26,71 @@
 @keyframes pareto-pulse-ring {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.55;
     transform: scale(1);
   }
   50% {
-    opacity: 0.12;
-    transform: scale(1.24);
+    opacity: 0.14;
+    transform: scale(1.28);
+  }
+}
+
+@keyframes burnout-flame-breathe {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1) skewX(0deg);
+  }
+  40% {
+    transform: scaleX(1.04) scaleY(0.98) skewX(-1.8deg);
+  }
+  75% {
+    transform: scaleX(0.98) scaleY(1.02) skewX(1.2deg);
+  }
+}
+
+@keyframes burnout-flame-roar {
+  0%,
+  100% {
+    transform: scaleX(1.06) scaleY(1) skewX(-2deg);
+  }
+  50% {
+    transform: scaleX(1.13) scaleY(1.04) skewX(-4deg);
+  }
+}
+
+@keyframes burnout-wheel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes burnout-spark-flash {
+  0%,
+  100% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.35;
+    transform: translate3d(-2.5px, -1px, 0);
   }
 }
 
 .showroom-sweep-beam {
-  animation: showroom-light-sweep 16s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: showroom-light-sweep 14s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   will-change: transform, opacity;
 }
 
 .showroom-car-stage {
-  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .group:hover .showroom-car-stage,
 .showroom-car-interactive:hover .showroom-car-stage {
-  transform: translate3d(2px, -1.5px, 0);
+  transform: translate3d(3px, -2px, 0) scale(1.015);
 }
 
 .match-ring-arc {
@@ -68,27 +112,64 @@
 
 .pareto-point-hit:hover,
 .pareto-point-hit:focus-visible {
-  transform: scale(1.22);
+  transform: scale(1.24);
 }
 
 .pareto-sweet-halo {
-  animation: pareto-pulse-ring 3.6s ease-in-out infinite;
+  animation: pareto-pulse-ring 3.2s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
 
+/* BurnoutLogo kinetic hover & ambient glow */
+.burnout-flame-group {
+  transform-box: fill-box;
+  transform-origin: 95% 85%;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.burnout-logo-ambient .burnout-flame-group {
+  animation: burnout-flame-breathe 2.8s ease-in-out infinite;
+}
+
+.burnout-logo-root:hover .burnout-flame-group,
+.group:hover .burnout-logo-root .burnout-flame-group {
+  animation: burnout-flame-roar 420ms ease-in-out infinite;
+}
+
+.burnout-logo-root:hover .burnout-rim-spin,
+.group:hover .burnout-logo-root .burnout-rim-spin {
+  animation: burnout-wheel-spin 720ms linear infinite;
+}
+
+.burnout-logo-root:hover .burnout-spark,
+.group:hover .burnout-logo-root .burnout-spark {
+  animation: burnout-spark-flash 450ms ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .showroom-sweep-beam,
-  .pareto-sweet-halo {
+  .pareto-sweet-halo,
+  .burnout-logo-ambient .burnout-flame-group,
+  .burnout-logo-root:hover .burnout-flame-group,
+  .group:hover .burnout-logo-root .burnout-flame-group,
+  .burnout-logo-root:hover .burnout-rim-spin,
+  .group:hover .burnout-logo-root .burnout-rim-spin,
+  .burnout-logo-root:hover .burnout-spark,
+  .group:hover .burnout-logo-root .burnout-spark {
     animation: none !important;
-    opacity: 0.28;
     transform: none !important;
+  }
+
+  .showroom-sweep-beam {
+    opacity: 0.22;
   }
 
   .showroom-car-stage,
   .match-ring-arc,
   .spec-meter-fill,
-  .pareto-point-hit {
+  .pareto-point-hit,
+  .burnout-flame-group {
     transition: none !important;
   }
 

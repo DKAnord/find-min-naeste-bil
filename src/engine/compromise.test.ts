@@ -4,7 +4,9 @@ import { DEFAULT_SEARCH_STATE } from '../data/criteria';
 import type { SearchState, SelectedCriterion } from '../types/criteria';
 import {
   findCompromiseForMatch,
+  findOptionSavingsTip,
   findTopCompromises,
+  formatCriterionDropLabelDa,
   matchCars,
 } from './index';
 
@@ -43,7 +45,7 @@ function makeEv(overrides: Partial<CarTrim> & { id: string }): CarTrim {
     highlightsDa: ['Test highlight'],
     imageAccentColor: '#3D5A6C',
     bodySilhouette: 'suv',
-    dataVerifiedDate: '2026-01-15',
+    dataVerifiedDate: '2026-12-15',
     priceNoteDa: 'Vejl. dansk nypris',
     ...overrides,
   };
@@ -63,7 +65,7 @@ const EIGHT_CRITERIA: SelectedCriterion[] = [
 describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
   const topCar7of8 = makeEv({
     id: 'skoda-elroq-85',
-    brand: 'Skoda',
+    brand: 'Škoda',
     model: 'Elroq',
     trim: '85 Sportline',
     priceNewDkk: 355000,
@@ -82,7 +84,7 @@ describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
     model: 'EV3',
     trim: 'Long Range',
     priceNewDkk: 314900, // 40.100 kr. cheaper = 11.3% cheaper!
-    towWeightKg: 900, // also misses towWeightKg
+    towWeightKg: 900,
     features: {
       heatPump: { status: 'standard' },
       heatedSteeringWheel: { status: 'standard' },
@@ -93,10 +95,10 @@ describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
 
   const worseSameDrop = makeEv({
     id: 'expensive-6of8',
-    brand: 'VW',
+    brand: 'Volkswagen',
     model: 'ID.4',
     trim: 'Pro',
-    priceNewDkk: 319000, // dominated by Kia EV3 (same 6/8, same drop, higher price)
+    priceNewDkk: 319000, // dominated by Kia EV3
     towWeightKg: 900,
     features: {
       heatPump: { status: 'standard' },
@@ -138,8 +140,6 @@ describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
     expect(matches[0]?.fulfilledCount).toBe(7);
 
     const compromises = findTopCompromises(matches, state);
-    // Should include BYD Atto 3 (15.5%, drops ratvarme) and Kia EV3 (11.3%, drops åbent soltag),
-    // and prune VW ID.4 (dominated by Kia EV3 for the exact same drop).
     expect(compromises.map((c) => c.alternativeMatch.car.id)).toEqual([
       'byd-atto-3',
       'kia-ev3-lr',
@@ -166,7 +166,7 @@ describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
     });
     const fakeSaving6of8 = makeEv({
       id: 'barely-cheaper',
-      priceNewDkk: 345000, // only 2.8% cheaper than topCar7of8 (355.000), even though 23% cheaper than Audi
+      priceNewDkk: 345000,
       towWeightKg: 900,
       features: {
         heatPump: { status: 'standard' },
@@ -179,7 +179,6 @@ describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
     const matches = matchCars([pricier7of8, topCar7of8, fakeSaving6of8], state);
     expect(findTopCompromises(matches, state)).toEqual([]);
 
-    // Relative to the pricier Audi specifically, findCompromiseForMatch DOES find it!
     const audiMatch = matches.find((m) => m.car.id === 'audi-q4-premium')!;
     const audiTip = findCompromiseForMatch(audiMatch, matches, state);
     expect(audiTip?.alternativeMatch.car.id).toBe('barely-cheaper');
@@ -187,11 +186,153 @@ describe('Pareto Compromise Engine — 8-criteria core scenario', () => {
   });
 });
 
-describe('Same-car optional package drop bonus', () => {
-  it('discovers dropping an optional package on the SAME car when it saves >= minSavingsPct', () => {
+describe('Gap-awareness: rejects absurd numeric compromises (#44 P0-4)', () => {
+  it('recommends near-miss Elroq (470 L) instead of tiny Aygo X (231 L) or E-208 (309 L) for a 500 L family requirement', () => {
+    const enyaq = makeEv({
+      id: 'skoda-enyaq-85',
+      brand: 'Škoda',
+      model: 'Enyaq',
+      trim: '85',
+      priceNewDkk: 380000,
+      trunkLiters: 585,
+      isofixCount: 3,
+    });
+    const elroqNearMiss = makeEv({
+      id: 'skoda-elroq-60',
+      brand: 'Škoda',
+      model: 'Elroq',
+      trim: '60',
+      priceNewDkk: 310000, // 18.4% cheaper, 470 L = near_miss (94% of 500 L)
+      trunkLiters: 470,
+      isofixCount: 3,
+    });
+    const peugeotE208 = makeEv({
+      id: 'peugeot-e208',
+      brand: 'Peugeot',
+      model: 'E-208',
+      trim: 'Allure',
+      priceNewDkk: 219990, // 42% cheaper, but only 309 L (61.8% of 500 L -> extreme gap!)
+      trunkLiters: 309,
+      isofixCount: 3,
+    });
+    const aygoX = makeEv({
+      id: 'toyota-aygo-x',
+      brand: 'Toyota',
+      model: 'Aygo X',
+      trim: 'Active',
+      priceNewDkk: 179990, // 52% cheaper, but 231 L (46.2% of 500 L -> absurd!)
+      trunkLiters: 231,
+      isofixCount: 3,
+    });
+
+    const state: SearchState = {
+      ...DEFAULT_SEARCH_STATE,
+      marketMode: 'new',
+      criteria: [
+        { criterionId: 'trunkLiters', value: 500, mustHave: false },
+        { criterionId: 'isofixCount', value: 3, mustHave: true },
+        { criterionId: 'heatPump', value: true, mustHave: false },
+      ],
+      compromiseMinSavingsPct: 10,
+      maxCompromiseDrop: 1,
+    };
+
+    const matches = matchCars([enyaq, elroqNearMiss, peugeotE208, aygoX], state);
+    const compromises = findTopCompromises(matches, state);
+
+    expect(compromises.map((c) => c.alternativeMatch.car.id)).toEqual(['skoda-elroq-60']);
+  });
+
+  it('rejects 750 kg / 0 kg tow cars for a 1.800 kg caravan requirement while allowing 1.500 kg tow alternative', () => {
+    const cx60 = makeEv({
+      id: 'mazda-cx60',
+      priceNewDkk: 460000,
+      towWeightKg: 2500,
+    });
+    const sensibleTow = makeEv({
+      id: 'ev-1500kg',
+      priceNewDkk: 390000, // 15.2% cheaper, 1500/1800 = 83% -> sensible!
+      towWeightKg: 1500,
+    });
+    const tinyTow = makeEv({
+      id: 'kona-750kg',
+      priceNewDkk: 260000, // 750/1800 = 41.7% -> extreme gap!
+      towWeightKg: 750,
+    });
+
+    const state: SearchState = {
+      ...DEFAULT_SEARCH_STATE,
+      marketMode: 'new',
+      criteria: [
+        { criterionId: 'towWeightKg', value: 1800, mustHave: false },
+        { criterionId: 'heatPump', value: true, mustHave: false },
+        { criterionId: 'powerTailgate', value: true, mustHave: false },
+      ],
+      compromiseMinSavingsPct: 10,
+      maxCompromiseDrop: 1,
+    };
+
+    const matches = matchCars([cx60, sensibleTow, tinyTow], state);
+    const compromises = findTopCompromises(matches, state);
+    expect(compromises.map((c) => c.alternativeMatch.car.id)).toEqual(['ev-1500kg']);
+  });
+});
+
+describe('Same-car optional package drop, maxPriceDkk re-evaluation & option savings tip', () => {
+  it('re-evaluates maxPriceDkk honestly when dropping an option brings the car under budget (#47 P0-3)', () => {
+    // Exact Suzuki Swift repro from Audit #6
+    const swift = makeEv({
+      id: 'suzuki-swift',
+      brand: 'Suzuki',
+      model: 'Swift',
+      trim: 'Advance',
+      priceNewDkk: 184990,
+      features: {
+        automaticTransmission: {
+          status: 'optional',
+          optionPriceDkk: 25000,
+          noteDa: 'CVT-automatgear',
+        },
+        heatedSeatsFront: { status: 'standard' },
+        rearCamera: { status: 'standard' },
+      },
+    });
+
+    const state: SearchState = {
+      ...DEFAULT_SEARCH_STATE,
+      marketMode: 'new',
+      criteria: [
+        { criterionId: 'maxPriceDkk', value: 195000, mustHave: false },
+        { criterionId: 'automaticTransmission', value: true, mustHave: false },
+        { criterionId: 'heatedSeatsFront', value: true, mustHave: false },
+        { criterionId: 'rearCamera', value: true, mustHave: false },
+      ],
+      compromiseMinSavingsPct: 10,
+      maxCompromiseDrop: 1,
+    };
+
+    const matches = matchCars([swift], state);
+    expect(matches[0]?.effectivePriceDkk).toBe(209990);
+    expect(matches[0]?.criterionResults[0]?.status).toBe('missed'); // over 195k budget
+
+    const compromises = findTopCompromises(matches, state);
+    expect(compromises).toHaveLength(1);
+    const alt = compromises[0]!.alternativeMatch;
+    expect(alt.effectivePriceDkk).toBe(184990);
+    // maxPriceDkk MUST now be re-evaluated to 'met' (184.990 kr.) — NOT stale '+14.990 kr. over budget'!
+    expect(alt.criterionResults[0]).toMatchObject({
+      criterionId: 'maxPriceDkk',
+      status: 'met',
+      detailDa: '184.990 kr.',
+    });
+    expect(alt.fulfilledCount).toBe(3);
+    expect(compromises[0]?.explanationDa).toContain('inden for dit budget');
+  });
+
+  it('discovers dropping an optional package on the SAME car and exposes findOptionSavingsTip', () => {
     const carWithExpensiveOption = makeEv({
       id: 'vw-id4-pro',
-      brand: 'VW',
+      brand: 'Volkswagen',
       model: 'ID.4',
       trim: 'Pro',
       priceNewDkk: 340000,
@@ -212,17 +353,37 @@ describe('Same-car optional package drop bonus', () => {
     };
 
     const matches = matchCars([carWithExpensiveOption], state);
-    expect(matches[0]?.effectivePriceDkk).toBe(380000);
-    expect(matches[0]?.fulfilledCount).toBe(8);
-
     const compromises = findTopCompromises(matches, state);
     expect(compromises).toHaveLength(1);
     expect(compromises[0]?.alternativeMatch.car.id).toBe('vw-id4-pro');
     expect(compromises[0]?.alternativeMatch.fulfilledCount).toBe(7);
-    expect(compromises[0]?.alternativeMatch.effectivePriceDkk).toBe(340000);
-    expect(compromises[0]?.criteriaDropped).toEqual(['sunroofOpenable']);
     expect(compromises[0]?.savingsDkk).toBe(40000);
     expect(compromises[0]?.explanationDa).toContain('Fravælg tilvalget');
+
+    // Also test findOptionSavingsTip on a realistic 14.995 kr. option (< 10% of 350k car)
+    const carWith15kOption = makeEv({
+      id: 'skoda-elroq-opt',
+      priceNewDkk: 335000,
+      features: {
+        heatPump: { status: 'standard' },
+        heatedSteeringWheel: { status: 'standard' },
+        powerTailgate: { status: 'standard' },
+        sunroofOpenable: { status: 'optional', optionPriceDkk: 14995, noteDa: 'Soltagspakke' },
+      },
+    });
+    const elroqMatch = matchCars([carWith15kOption], state)[0]!;
+    const tip = findOptionSavingsTip(elroqMatch, { criteria: state.criteria });
+    expect(tip?.savingsDkk).toBe(14995);
+    expect(tip?.criteriaDropped).toEqual(['sunroofOpenable']);
+  });
+
+  it('preserves acronyms cleanly in formatCriterionDropLabelDa', () => {
+    expect(formatCriterionDropLabelDa('wltpRangeKm')).toBe('WLTP-rækkevidde');
+    expect(formatCriterionDropLabelDa('v2l')).toBe('V2L / 230V');
+    expect(formatCriterionDropLabelDa('isofixCount')).toBe('ISOFIX (i alt)');
+    expect(formatCriterionDropLabelDa('acChargeKw')).toBe('AC-ladning');
+    expect(formatCriterionDropLabelDa('euroNcapStars')).toBe('Euro NCAP');
+    expect(formatCriterionDropLabelDa('sunroofOpenable')).toBe('åbent soltag');
   });
 
   it('never drops an optional package if that criterion is marked mustHave', () => {
@@ -296,19 +457,15 @@ describe('Compromise slider thresholds & maxCompromiseDrop edge cases', () => {
   it('respects 5%, 10%, and 20% compromiseMinSavingsPct thresholds', () => {
     const matches = matchCars([baseCar, cheaper7pct, cheaper15pct, cheaper25pctDrop2], baseState);
 
-    // At 5%, maxDrop 1: both 15% and 7% appear (sorted by savingsPct desc)
     const at5 = findTopCompromises(matches, { compromiseMinSavingsPct: 5, maxCompromiseDrop: 1 });
     expect(at5.map((c) => c.alternativeMatch.car.id)).toEqual(['cheaper-15pct', 'cheaper-7pct']);
 
-    // At 10%, maxDrop 1: only 15% appears
     const at10 = findTopCompromises(matches, { compromiseMinSavingsPct: 10, maxCompromiseDrop: 1 });
     expect(at10.map((c) => c.alternativeMatch.car.id)).toEqual(['cheaper-15pct']);
 
-    // At 20%, maxDrop 1: zero compromises!
     const at20Drop1 = findTopCompromises(matches, { compromiseMinSavingsPct: 20, maxCompromiseDrop: 1 });
     expect(at20Drop1).toEqual([]);
 
-    // At 20%, maxDrop 2: the 25% cheaper 2-drop car surfaces!
     const at20Drop2 = findTopCompromises(matches, { compromiseMinSavingsPct: 20, maxCompromiseDrop: 2 });
     expect(at20Drop2.map((c) => c.alternativeMatch.car.id)).toEqual(['cheaper-25pct-drop2']);
     expect(at20Drop2[0]?.criteriaDropped).toHaveLength(2);

@@ -1,4 +1,5 @@
 import { ALL_CARS, EV_CARS, ICE_HYBRID_CARS } from '../src/data/cars/index';
+import { CRITERIA_BY_ID } from '../src/data/criteria';
 import type {
   BodySilhouette,
   BodyType,
@@ -101,6 +102,9 @@ export const VALID_FEATURE_KEYS: readonly FeatureKey[] = [
 ];
 
 const FEATURE_KEY_SET = new Set<string>(VALID_FEATURE_KEYS);
+const CRITERIA_BRAND_SET = new Set<string>(
+  (CRITERIA_BY_ID.brand?.enumOptions ?? []).map((opt) => opt.value),
+);
 
 /**
  * Models well-known to have ONLY a fixed panoramic glass roof (no factory openable sunroof).
@@ -410,6 +414,14 @@ export function validateCatalog(
       set.add(car.brand.trim());
       brandSpellings.set(bKey, set);
 
+      if (CRITERIA_BRAND_SET.size > 0 && !CRITERIA_BRAND_SET.has(car.brand.trim())) {
+        addError(
+          'BRAND_NOT_IN_CRITERIA',
+          `Brand "${car.brand}" is missing from CRITERIA_BY_ID.brand.enumOptions.`,
+          cid,
+        );
+      }
+
       const brandTrim = car.brand.trim().toLowerCase();
       const modelTrim = car.model.trim().toLowerCase();
       if (
@@ -509,7 +521,13 @@ export function validateCatalog(
       } else if (car.fuelType === 'el' && car.monthlyOwnerTaxDkk > 120) {
         addWarning(
           'EV_HIGH_OWNER_TAX',
-          `EV monthlyOwnerTaxDkk=${car.monthlyOwnerTaxDkk} kr./md. looks high (Danish EV grøn ejerafgift is ~70–85 kr./md.).`,
+          `EV monthlyOwnerTaxDkk=${car.monthlyOwnerTaxDkk} kr./md. looks high (Danish 2026 EV grøn ejerafgift is ~77 kr./md.).`,
+          cid,
+        );
+      } else if ((car.fuelType === 'el' || car.fuelType === 'phev') && car.monthlyOwnerTaxDkk < 75) {
+        addError(
+          'STALE_2025_OWNER_TAX',
+          `${car.fuelType} monthlyOwnerTaxDkk=${car.monthlyOwnerTaxDkk} kr./md. is below Danish 2026 minimum (77 kr./md. = 460 kr./halvår).`,
           cid,
         );
       }
@@ -594,18 +612,18 @@ export function validateCatalog(
         }
       }
 
-      if (!isFiniteNumber(car.dcChargeKw) || car.dcChargeKw < 30 || car.dcChargeKw > 400) {
+      if (!isFiniteNumber(car.dcChargeKw) || car.dcChargeKw < 30 || car.dcChargeKw > 550) {
         addError(
           'EV_DC_CHARGE',
-          `EV must have dcChargeKw in [30, 400] (got ${car.dcChargeKw}).`,
+          `EV must have dcChargeKw in [30, 550] (got ${car.dcChargeKw}).`,
           cid,
         );
       }
       if (car.dc10to80Min !== undefined) {
-        if (!isFiniteNumber(car.dc10to80Min) || car.dc10to80Min < 12 || car.dc10to80Min > 65) {
+        if (!isFiniteNumber(car.dc10to80Min) || car.dc10to80Min < 10 || car.dc10to80Min > 65) {
           addError(
             'EV_DC_TIME',
-            `EV dc10to80Min=${car.dc10to80Min} outside realistic [12, 65] min.`,
+            `EV dc10to80Min=${car.dc10to80Min} outside realistic [10, 65] min.`,
             cid,
           );
         }
@@ -698,6 +716,13 @@ export function validateCatalog(
           cid,
         );
       }
+      if (car.fuelType === 'hybrid' && car.features?.automaticTransmission?.status !== 'standard') {
+        addError(
+          'HYBRID_AUTOMATIC_STANDARD',
+          'Full hybrid must have automaticTransmission.status === "standard" (manual mild-hybrids should use fuelType="benzin").',
+          cid,
+        );
+      }
     }
 
     // General vehicle physics & dimensions
@@ -713,6 +738,13 @@ export function validateCatalog(
     }
     if (!isFiniteNumber(car.trunkLiters) || car.trunkLiters < 150 || car.trunkLiters > 1600) {
       addError('TRUNK_OUT_OF_RANGE', `trunkLiters=${car.trunkLiters} outside [150, 1600].`, cid);
+    }
+    if (car.seats >= 7 && isFiniteNumber(car.trunkLiters) && car.trunkLiters < 450) {
+      addError(
+        'SEVEN_SEATER_TRUNK_BEHIND_2ND_ROW',
+        `7-seater trunkLiters=${car.trunkLiters} L looks like 3rd-row-up volume; CarTrim contract requires VDA volume behind 2nd row (>= 450 L).`,
+        cid,
+      );
     }
     if (car.trunkMaxLiters !== undefined) {
       if (!isFiniteNumber(car.trunkMaxLiters) || car.trunkMaxLiters <= car.trunkLiters || car.trunkMaxLiters > 4500) {
@@ -775,10 +807,12 @@ export function validateCatalog(
       }
     }
 
-    // 6. Features & option pricing sanity
+    // 6. Features, bundles & option pricing sanity
     if (!car.features || typeof car.features !== 'object') {
       addError('FEATURES_MISSING', 'features map is missing.', cid);
     } else {
+      const bundlePrices = new Map<string, number>();
+
       for (const [key, avail] of Object.entries(car.features)) {
         if (!FEATURE_KEY_SET.has(key)) {
           addError('UNKNOWN_FEATURE_KEY', `Unknown feature key "${key}".`, cid);
@@ -800,6 +834,46 @@ export function validateCatalog(
             cid,
           );
         }
+        if (avail.bundleId !== undefined) {
+          if (avail.status !== 'optional') {
+            addError(
+              'NON_OPTIONAL_HAS_BUNDLE',
+              `Feature "${key}" has status="${avail.status}" and must NOT specify bundleId ("${avail.bundleId}").`,
+              cid,
+            );
+          } else if (!isNonEmptyString(avail.bundleId) || !SLUG_RE.test(avail.bundleId)) {
+            addError(
+              'INVALID_BUNDLE_ID',
+              `Feature "${key}" bundleId "${avail.bundleId}" must be a lowercase kebab-case slug.`,
+              cid,
+            );
+          }
+        }
+        if (avail.includesBundles !== undefined) {
+          if (avail.status !== 'optional') {
+            addError(
+              'NON_OPTIONAL_HAS_BUNDLE',
+              `Feature "${key}" has status="${avail.status}" and must NOT specify includesBundles.`,
+              cid,
+            );
+          } else if (
+            !Array.isArray(avail.includesBundles) ||
+            avail.includesBundles.length === 0 ||
+            avail.includesBundles.some((b) => !isNonEmptyString(b) || !SLUG_RE.test(b))
+          ) {
+            addError(
+              'INVALID_INCLUDES_BUNDLES',
+              `Feature "${key}" includesBundles must be a non-empty array of kebab-case slugs.`,
+              cid,
+            );
+          } else if (avail.bundleId && avail.includesBundles.includes(avail.bundleId)) {
+            addError(
+              'BUNDLE_SELF_INCLUDE',
+              `Feature "${key}" includesBundles cannot include its own bundleId "${avail.bundleId}".`,
+              cid,
+            );
+          }
+        }
         if (avail.status === 'optional') {
           if (
             !isFiniteNumber(avail.optionPriceDkk) ||
@@ -812,6 +886,18 @@ export function validateCatalog(
               cid,
             );
           } else {
+            if (avail.bundleId) {
+              const prevPrice = bundlePrices.get(avail.bundleId);
+              if (prevPrice !== undefined && prevPrice !== avail.optionPriceDkk) {
+                addWarning(
+                  'BUNDLE_PRICE_MISMATCH',
+                  `Bundle "${avail.bundleId}" has differing prices (${prevPrice} vs ${avail.optionPriceDkk} kr.) on feature "${key}".`,
+                  cid,
+                );
+              } else {
+                bundlePrices.set(avail.bundleId, avail.optionPriceDkk);
+              }
+            }
             if (KEY_TRANSPARENT_OPTIONS.has(key) && !isNonEmptyString(avail.noteDa)) {
               addWarning(
                 'OPTION_NOTE_MISSING',
@@ -849,6 +935,35 @@ export function validateCatalog(
           'towWeightKg is 0 but features.towbarFactory is "standard".',
           cid,
         );
+      }
+      if (
+        car.towWeightKg > 0 &&
+        car.features.towbarFactory?.status !== 'standard' &&
+        car.features.towbarFactory?.status !== 'optional'
+      ) {
+        addError(
+          'TOWBAR_MISSING_FOR_TOWABLE_CAR',
+          `Car approves towWeightKg=${car.towWeightKg} kg but features.towbarFactory is "${car.features.towbarFactory?.status ?? 'omitted'}"; must be "standard" or "optional".`,
+          cid,
+        );
+      }
+
+      const srOpt = car.features.sunroofOpenable;
+      const glOpt = car.features.panoramicFixedGlass;
+      if (srOpt?.status === 'optional' && glOpt?.status === 'optional') {
+        const sharesBundle = Boolean(srOpt.bundleId && srOpt.bundleId === glOpt.bundleId);
+        const sharesExactNote = Boolean(
+          isNonEmptyString(srOpt.noteDa) &&
+            srOpt.noteDa === glOpt.noteDa &&
+            srOpt.optionPriceDkk === glOpt.optionPriceDkk,
+        );
+        if (!sharesBundle && !sharesExactNote) {
+          addError(
+            'SUNROOF_GLASS_MISSING_BUNDLE',
+            'Both sunroofOpenable and panoramicFixedGlass are optional without a shared bundleId (risks double-charging).',
+            cid,
+          );
+        }
       }
     }
 

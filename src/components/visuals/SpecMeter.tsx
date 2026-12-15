@@ -1,9 +1,10 @@
 import './visuals.css';
 
-export type SpecMeterTone = 'spruce' | 'emerald' | 'amber' | 'slate';
+export type SpecMeterTone = 'spruce' | 'emerald' | 'amber' | 'ember' | 'slate';
+export type SpecMeterSurface = 'light' | 'dark';
 
 export interface SpecMeterProps {
-  /** Danish metric label (e.g. "Rækkevidde", "Lynladning", "Bagagerum"). */
+  /** Danish metric label (e.g. "Rækkevidde", "Lynladning (DC)", "Bagagerum"). */
   label: string;
   /** Primary formatted metric value (e.g. "533 km"). */
   valueText: string;
@@ -13,42 +14,50 @@ export interface SpecMeterProps {
   ratio: number;
   /** Optional nested inner bar ratio in [0, 1] (e.g. realistic range inside WLTP range). */
   innerRatio?: number;
-  /** Color tone from Nordic design tokens. */
+  /** Color tone from V2 Showroom palette. */
   tone?: SpecMeterTone;
+  /** Surface context: 'light' (cards, default) or 'dark' (obsidian showcase). */
+  surface?: SpecMeterSurface;
   /** Render as discrete precision segments (e.g. 5 segments for DC charge power). */
   segments?: number;
-  /** Compact spacing variant for dense car cards. */
+  /** Compact 2-line mobile-safe layout for 2×2 card grids. */
   compact?: boolean;
   className?: string;
 }
 
 const TONE_STYLES: Record<
   SpecMeterTone,
-  { fill: string; secondaryFill: string; track: string; badge: string }
+  { fill: string; secondaryFill: string; trackLight: string; trackDark: string }
 > = {
   spruce: {
-    fill: 'bg-spruce-700',
-    secondaryFill: 'bg-spruce-200',
-    track: 'bg-surface-muted',
-    badge: 'text-spruce-700',
+    fill: 'bg-gradient-to-r from-[#0F766E] to-[#14B8A6]',
+    secondaryFill: 'bg-[#99F6E4]/85',
+    trackLight: 'bg-[#E5ECE9]',
+    trackDark: 'bg-white/10',
   },
   emerald: {
-    fill: 'bg-met-ink',
-    secondaryFill: 'bg-[#A6D3BF]',
-    track: 'bg-surface-muted',
-    badge: 'text-met-ink',
+    fill: 'bg-gradient-to-r from-[#059669] to-[#10B981]',
+    secondaryFill: 'bg-[#A7F3D0]/85',
+    trackLight: 'bg-[#E5ECE9]',
+    trackDark: 'bg-white/10',
   },
   amber: {
-    fill: 'bg-[#B4690E]',
-    secondaryFill: 'bg-amber-border',
-    track: 'bg-surface-muted',
-    badge: 'text-amber-ink',
+    fill: 'bg-gradient-to-r from-[#D97706] to-[#F59E0B]',
+    secondaryFill: 'bg-[#FDE68A]',
+    trackLight: 'bg-[#EFECE4]',
+    trackDark: 'bg-white/10',
+  },
+  ember: {
+    fill: 'bg-gradient-to-r from-[#EA580C] to-[#FF5A1F]',
+    secondaryFill: 'bg-[#FED7AA]',
+    trackLight: 'bg-[#F1EAE5]',
+    trackDark: 'bg-white/10',
   },
   slate: {
-    fill: 'bg-ink-secondary',
-    secondaryFill: 'bg-border-strong',
-    track: 'bg-surface-muted',
-    badge: 'text-ink-secondary',
+    fill: 'bg-gradient-to-r from-[#475569] to-[#64748B]',
+    secondaryFill: 'bg-[#CBD5E1]',
+    trackLight: 'bg-[#E6EBEF]',
+    trackDark: 'bg-white/10',
   },
 };
 
@@ -64,7 +73,8 @@ function formatDaNumber(value: number, maxFractionDigits = 0): string {
 }
 
 /**
- * Core Nordic precision spec bar (continuous or segmented).
+ * Core V2 Showroom precision spec bar (continuous or segmented).
+ * Compact mode uses a crisp 2-line header so Danish labels never truncate at 390px mobile.
  */
 export function SpecMeter({
   label,
@@ -73,30 +83,33 @@ export function SpecMeter({
   ratio,
   innerRatio,
   tone = 'spruce',
+  surface = 'light',
   segments,
   compact = false,
   className = '',
 }: SpecMeterProps) {
   const styles = TONE_STYLES[tone];
+  const isDark = surface === 'dark';
+  const trackClass = isDark ? styles.trackDark : styles.trackLight;
+  const labelClass = isDark ? 'text-slate-400' : 'text-ink-muted';
+  const valueClass = isDark ? 'text-white' : 'text-ink';
   const clampedRatio = clamp01(ratio);
   const clampedInner =
     innerRatio !== undefined ? Math.min(clampedRatio, clamp01(innerRatio)) : undefined;
 
   return (
-    <div
-      className={`flex min-w-0 flex-col ${compact ? 'gap-1.5' : 'gap-1.5'} ${className}`.trim()}
-    >
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`.trim()}>
       {compact ? (
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[11px] font-medium leading-tight text-ink-muted">
+          <span className={`text-[11px] font-medium leading-tight ${labelClass}`}>
             {label}
           </span>
           <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
-            <span className="text-[13px] font-semibold leading-tight text-ink">
+            <span className={`text-[13px] font-semibold leading-tight ${valueClass}`}>
               {valueText}
             </span>
             {secondaryText && (
-              <span className="text-[11px] leading-tight text-ink-muted">
+              <span className={`text-[11px] leading-tight ${labelClass}`}>
                 {secondaryText}
               </span>
             )}
@@ -104,15 +117,13 @@ export function SpecMeter({
         </div>
       ) : (
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <span className="text-[11px] font-medium text-ink-muted">
-            {label}
-          </span>
+          <span className={`text-[11px] font-medium ${labelClass}`}>{label}</span>
           <div className="flex shrink-0 items-baseline gap-1.5 tabular-nums">
-            <span className="text-[13px] font-semibold text-ink">
+            <span className={`text-[13px] font-semibold ${valueClass}`}>
               {valueText}
             </span>
             {secondaryText && (
-              <span className="text-[11px] text-ink-muted">{secondaryText}</span>
+              <span className={`text-[11px] ${labelClass}`}>{secondaryText}</span>
             )}
           </div>
         </div>
@@ -131,7 +142,7 @@ export function SpecMeter({
               <span
                 key={idx}
                 className={`block h-1.5 rounded-full transition-colors duration-200 ${
-                  filled ? styles.fill : styles.track
+                  filled ? styles.fill : trackClass
                 }`}
               />
             );
@@ -139,17 +150,15 @@ export function SpecMeter({
         </div>
       ) : (
         <div
-          className={`relative h-1.5 w-full overflow-hidden rounded-full ${styles.track}`}
+          className={`relative h-1.5 w-full overflow-hidden rounded-full ${trackClass}`}
           aria-hidden="true"
         >
           {clampedInner !== undefined ? (
             <>
-              {/* Outer upper bound (e.g. WLTP range) */}
               <div
                 className={`spec-meter-fill absolute inset-y-0 left-0 rounded-full ${styles.secondaryFill}`}
                 style={{ width: `${Math.round(clampedRatio * 100)}%` }}
               />
-              {/* Inner realistic bound (e.g. Danish real-world range) */}
               <div
                 className={`spec-meter-fill absolute inset-y-0 left-0 rounded-full ${styles.fill}`}
                 style={{ width: `${Math.round(clampedInner * 100)}%` }}
@@ -180,6 +189,7 @@ export interface RangeMeterProps {
   fuelConsumptionKmL?: number;
   /** Reference benchmark for 100% bar fill (defaults to 700 km for EV, 28 km/l for ICE). */
   benchmarkKm?: number;
+  surface?: SpecMeterSurface;
   compact?: boolean;
   className?: string;
 }
@@ -189,6 +199,7 @@ export function RangeMeter({
   realWorldRangeKm,
   fuelConsumptionKmL,
   benchmarkKm = 700,
+  surface = 'light',
   compact = false,
   className = '',
 }: RangeMeterProps) {
@@ -208,7 +219,8 @@ export function RangeMeter({
         innerRatio={
           realWorldRangeKm ? realWorldRangeKm / scaleMax : undefined
         }
-        tone={isPhevShortRange ? 'amber' : 'spruce'}
+        tone={isPhevShortRange ? 'amber' : 'emerald'}
+        surface={surface}
         compact={compact}
         className={className}
       />
@@ -223,6 +235,7 @@ export function RangeMeter({
         secondaryText="WLTP"
         ratio={fuelConsumptionKmL / 28}
         tone="slate"
+        surface={surface}
         compact={compact}
         className={className}
       />
@@ -235,6 +248,7 @@ export function RangeMeter({
       valueText="Ej oplyst"
       ratio={0}
       tone="slate"
+      surface={surface}
       compact={compact}
       className={className}
     />
@@ -248,6 +262,7 @@ export interface ChargeMeterProps {
   dc10to80Min?: number;
   /** On-board AC charging fallback if car has no DC charging (e.g. some PHEVs). */
   acChargeKw?: number;
+  surface?: SpecMeterSurface;
   compact?: boolean;
   className?: string;
 }
@@ -256,11 +271,11 @@ export function ChargeMeter({
   dcChargeKw,
   dc10to80Min,
   acChargeKw,
+  surface = 'light',
   compact = false,
   className = '',
 }: ChargeMeterProps) {
   if (dcChargeKw !== undefined && dcChargeKw > 0) {
-    // Calibrated 5-level scale: 50 kW (1) → 110 kW (2) → 150 kW (3) → 200 kW (4) → 240+ kW (5)
     const normalized = Math.min(1, Math.max(0.15, (dcChargeKw - 20) / 230));
     const isUltraFast = dcChargeKw >= 200 || (dc10to80Min !== undefined && dc10to80Min <= 22);
     return (
@@ -270,7 +285,8 @@ export function ChargeMeter({
         secondaryText={dc10to80Min ? `${dc10to80Min} min` : undefined}
         ratio={normalized}
         segments={5}
-        tone={isUltraFast ? 'emerald' : 'spruce'}
+        tone={isUltraFast ? 'emerald' : 'amber'}
+        surface={surface}
         compact={compact}
         className={className}
       />
@@ -285,6 +301,7 @@ export function ChargeMeter({
         ratio={acChargeKw / 22}
         segments={5}
         tone="amber"
+        surface={surface}
         compact={compact}
         className={className}
       />
@@ -298,6 +315,7 @@ export function ChargeMeter({
       ratio={0}
       segments={5}
       tone="slate"
+      surface={surface}
       compact={compact}
       className={className}
     />
@@ -313,6 +331,7 @@ export interface TrunkMeterProps {
   frunkLiters?: number;
   /** Reference benchmark for 100% bar fill (default 700 L). */
   benchmarkLiters?: number;
+  surface?: SpecMeterSurface;
   compact?: boolean;
   className?: string;
 }
@@ -322,6 +341,7 @@ export function TrunkMeter({
   trunkMaxLiters,
   frunkLiters,
   benchmarkLiters = 700,
+  surface = 'light',
   compact = false,
   className = '',
 }: TrunkMeterProps) {
@@ -339,6 +359,7 @@ export function TrunkMeter({
       secondaryText={secondaryParts.length > 0 ? secondaryParts.join(' · ') : undefined}
       ratio={trunkLiters / benchmarkLiters}
       tone={trunkLiters >= 520 ? 'emerald' : 'spruce'}
+      surface={surface}
       compact={compact}
       className={className}
     />
@@ -350,6 +371,7 @@ export interface TowMeterProps {
   towWeightKg: number;
   /** Reference benchmark for 100% bar fill (default 2000 kg). */
   benchmarkKg?: number;
+  surface?: SpecMeterSurface;
   compact?: boolean;
   className?: string;
 }
@@ -357,6 +379,7 @@ export interface TowMeterProps {
 export function TowMeter({
   towWeightKg,
   benchmarkKg = 2000,
+  surface = 'light',
   compact = false,
   className = '',
 }: TowMeterProps) {
@@ -366,7 +389,8 @@ export function TowMeter({
       label="Trækvægt"
       valueText={approved ? `${formatDaNumber(towWeightKg)} kg` : 'Ej godkendt'}
       ratio={approved ? towWeightKg / benchmarkKg : 0}
-      tone={towWeightKg >= 1500 ? 'emerald' : approved ? 'spruce' : 'slate'}
+      tone={towWeightKg >= 1500 ? 'ember' : approved ? 'spruce' : 'slate'}
+      surface={surface}
       compact={compact}
       className={className}
     />

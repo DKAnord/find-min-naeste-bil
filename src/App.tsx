@@ -141,19 +141,21 @@ export function App() {
     return map;
   }, [matchOutput.allEligible]);
 
-  // Top Pareto Smart Compromises
+  // Top Pareto Smart Compromises (passes criteria for gap-awareness & maxPriceDkk re-evaluation)
   const compromises = useMemo(() => {
     if (!showCompromises) return [];
     return findTopCompromises(matchOutput.matches, {
       compromiseMinSavingsPct: searchState.compromiseMinSavingsPct,
       maxCompromiseDrop: searchState.maxCompromiseDrop,
       maxResults: 3,
+      criteria: searchState.criteria,
     });
   }, [
     showCompromises,
     matchOutput.matches,
     searchState.compromiseMinSavingsPct,
     searchState.maxCompromiseDrop,
+    searchState.criteria,
   ]);
 
   // Per-card inline smart compromise tips for the top 3 matching cars
@@ -167,6 +169,7 @@ export function App() {
       const tip = findCompromiseForMatch(match, matchOutput.matches, {
         compromiseMinSavingsPct: searchState.compromiseMinSavingsPct,
         maxCompromiseDrop: searchState.maxCompromiseDrop,
+        criteria: searchState.criteria,
       });
       if (tip) {
         map.set(match.car.id, tip);
@@ -175,7 +178,7 @@ export function App() {
     return map;
   }, [
     showCompromises,
-    searchState.criteria.length,
+    searchState.criteria,
     searchState.compromiseMinSavingsPct,
     searchState.maxCompromiseDrop,
     matchOutput.matches,
@@ -308,14 +311,6 @@ export function App() {
       highlightTimerRef.current = window.setTimeout(() => {
         setHighlightedCarId(null);
       }, 3600);
-
-      // Scroll smoothly after React expands visible list if needed
-      window.requestAnimationFrame(() => {
-        const el = document.getElementById(`car-card-${carId}`);
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      });
     },
     [onlyFavorites, favoriteIds],
   );
@@ -346,7 +341,7 @@ export function App() {
   }, [favoriteIds, matchById]);
 
   return (
-    <div className="min-h-screen bg-canvas text-ink flex flex-col">
+    <div className="min-h-screen bg-[#F3F5F8] text-[#0F172A] flex flex-col">
       {/* Bespoke Scandinavian Showroom Header + Sticky Sub-Header */}
       <HeaderHero
         marketMode={searchState.marketMode}
@@ -371,7 +366,7 @@ export function App() {
           {/* Desktop Sticky Criteria Sidebar */}
           <aside
             aria-label="Kriterie-panel"
-            className="hidden lg:block sticky top-[68px] max-h-[calc(100vh-84px)] overflow-y-auto showroom-scrollbar rounded-[16px] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)]"
+            className="hidden lg:block sticky top-[68px] max-h-[calc(100vh-84px)] overflow-y-auto showroom-scrollbar rounded-[18px] border border-slate-200/90 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
           >
             <CriteriaBuilder
               searchState={searchState}
@@ -408,6 +403,7 @@ export function App() {
               compromises={compromises}
               cardCompromiseMap={cardCompromiseMap}
               favoriteIds={favoriteIds}
+              activeFavoritesCount={activeFavoritesInMode}
               compareIds={compareIds}
               highlightedCarId={highlightedCarId}
               onlyFavorites={onlyFavorites}

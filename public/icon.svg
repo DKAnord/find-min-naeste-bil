@@ -1,16 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#14453D" />
-  <g transform="translate(64 64) scale(6)">
-    <path
-      d="M15 37.5L19.2 26.2C20.1 23.8 22.4 22.2 25 22.2H38.8C41.4 22.2 43.7 23.8 44.6 26.2L48.8 37.5"
-      stroke="#F7F8F6"
-      stroke-width="3.2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-    />
-    <rect x="13" y="34.5" width="38" height="10.5" rx="4.5" stroke="#F7F8F6" stroke-width="3.2" />
-    <circle cx="22.5" cy="45" r="4" fill="#14453D" stroke="#F7F8F6" stroke-width="3" />
-    <circle cx="41.5" cy="45" r="4" fill="#14453D" stroke="#F7F8F6" stroke-width="3" />
-    <path d="M26 29.5L30.2 33.2L38.2 25.5" stroke="#8AD0BD" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#141B24" />
+      <stop offset="100%" stop-color="#090C10" />
+    </linearGradient>
+    <radialGradient id="emberGlow" cx="30%" cy="76%" r="55%">
+      <stop offset="0%" stop-color="#FF5A1F" stop-opacity="0.42" />
+      <stop offset="60%" stop-color="#F59E0B" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#0B0F14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="flameOuter" x1="36" y1="46" x2="6" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF3D00" />
+      <stop offset="52%" stop-color="#FF5A1F" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </linearGradient>
+    <linearGradient id="flameCore" x1="35" y1="45" x2="15" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFBEB" />
+      <stop offset="45%" stop-color="#FDE047" />
+      <stop offset="100%" stop-color="#FB923C" />
+    </linearGradient>
+    <linearGradient id="skid" x1="42" y1="49" x2="7" y2="49" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF5A1F" stop-opacity="0.95" />
+      <stop offset="45%" stop-color="#F59E0B" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#94A3B8" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="rimMetal" x1="31" y1="22" x2="51" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8FAFC" />
+      <stop offset="50%" stop-color="#CBD5E1" />
+      <stop offset="100%" stop-color="#64748B" />
+    </linearGradient>
+  </defs>
+
+  <!-- Obsidian carbon badge -->
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+  <rect width="64" height="64" rx="16" fill="url(#emberGlow)" />
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.5" />
+
+  <!-- Subtle burnout smoke curl -->
+  <path d="M26 24C21 20 15 21 12 16C16 14 23 15 28 20" stroke="#94A3B8" stroke-opacity="0.34" stroke-width="2" stroke-linecap="round" />
+
+  <!-- Glowing asphalt skid streak -->
+  <path d="M43 49.5H8" stroke="url(#skid)" stroke-width="2.6" stroke-linecap="round" />
+
+  <!-- Burnout flames shooting from rear of wheelspin -->
+  <path
+    d="M36 47.5C27.5 48.2 18.5 46.5 9.5 41.2C14.8 39.2 17 36.2 7 32.5C15.5 31.8 21 33.2 25 29.8C21 26.8 16.5 26 12.2 25.4C20.5 22.8 29 26.8 33.5 34.5L36 47.5Z"
+    fill="url(#flameOuter)"
+  />
+  <path
+    d="M35.2 46.5C29.2 46.5 23 44.5 16.2 40.5C20.2 39 22 36.8 16.8 34.6C22.8 34.4 27 35.8 30.8 34.5L35.2 46.5Z"
+    fill="url(#flameCore)"
+  />
+
+  <!-- Flying sparks -->
+  <circle cx="10.5" cy="21" r="1.35" fill="#FDE047" />
+  <circle cx="15.5" cy="17.5" r="1" fill="#FF5A1F" />
+
+  <!-- Speed arcs over spinning tire -->
+  <path d="M35.5 15.2A18.5 18.5 0 0 1 56.5 25.5" stroke="#F8FAFC" stroke-opacity="0.45" stroke-width="1.6" stroke-linecap="round" />
+  <path d="M43 13.5A20.5 20.5 0 0 1 58.2 22" stroke="#FF5A1F" stroke-opacity="0.7" stroke-width="1.4" stroke-linecap="round" />
+
+  <!-- Performance tire body + notched tread -->
+  <circle cx="41.5" cy="33.5" r="14.5" fill="#0E131A" stroke="#334155" stroke-width="1.4" />
+  <circle cx="41.5" cy="33.5" r="14.5" stroke="#090C10" stroke-width="2.2" stroke-dasharray="2.4 2.4" />
+
+  <!-- Brake rotor & glowing ember caliper -->
+  <circle cx="41.5" cy="33.5" r="9.2" fill="#18202B" />
+  <path d="M34.2 38.2A8.8 8.8 0 0 1 33.2 31.2" stroke="#FF5A1F" stroke-width="2.2" stroke-linecap="round" />
+
+  <!-- 5-spoke performance alloy rim -->
+  <circle cx="41.5" cy="33.5" r="9.2" stroke="url(#rimMetal)" stroke-width="1.75" />
+  <g stroke="url(#rimMetal)" stroke-width="1.6" stroke-linecap="round">
+    <line x1="41.5" y1="30.5" x2="41.5" y2="24.8" />
+    <line x1="44.3" y1="32.6" x2="49.7" y2="30.8" />
+    <line x1="43.3" y1="35.9" x2="46.6" y2="40.5" />
+    <line x1="39.7" y1="35.9" x2="36.4" y2="40.5" />
+    <line x1="38.7" y1="32.6" x2="33.3" y2="30.8" />
   </g>
+  <circle cx="41.5" cy="33.5" r="2.7" fill="#0E131A" stroke="#F8FAFC" stroke-width="1.2" />
 </svg>

@@ -23,6 +23,8 @@ export interface CriteriaBuilderProps {
   matchedCount?: number;
   /** Show compact Danish quick-start presets inside the panel (default: true) */
   showPresets?: boolean;
+  /** Hide inline reset button when parent chrome already provides one (e.g. MobileCriteriaDrawer) */
+  hideResetButton?: boolean;
   /** Optional master switch for smart compromise visibility */
   showCompromises?: boolean;
   onToggleCompromises?: (enabled: boolean) => void;
@@ -34,6 +36,7 @@ export function CriteriaBuilder({
   onChange,
   onReset,
   showPresets = true,
+  hideResetButton = false,
   showCompromises = true,
   onToggleCompromises,
   className = '',
@@ -44,14 +47,24 @@ export function CriteriaBuilder({
     const existingIndex = searchState.criteria.findIndex((c) => c.criterionId === criterionId);
     if (existingIndex >= 0) {
       if (suggestedValue === undefined) {
-        // Already selected with no new value hint — expand/focus it
         setLastAddedId(criterionId);
         return;
       }
+
+      const existing = searchState.criteria[existingIndex];
+      let mergedValue: CriterionValue = cloneCriterionValue(suggestedValue);
+
+      // For multi-select enums (e.g. searching "skoda" then "vw"), append cleanly without losing prior selection
+      if (
+        existing &&
+        Array.isArray(existing.value) &&
+        Array.isArray(suggestedValue)
+      ) {
+        mergedValue = Array.from(new Set([...existing.value, ...suggestedValue]));
+      }
+
       const nextCriteria = searchState.criteria.map((item, idx) =>
-        idx === existingIndex
-          ? { ...item, value: cloneCriterionValue(suggestedValue) }
-          : item,
+        idx === existingIndex ? { ...item, value: mergedValue } : item,
       );
       setLastAddedId(criterionId);
       onChange({ ...searchState, criteria: nextCriteria });
@@ -136,24 +149,8 @@ export function CriteriaBuilder({
   };
 
   return (
-    <div className={`space-y-5 ${className}`}>
-      {/* Exploratory search helper banner */}
-      <div className="rounded-[12px] border border-spruce-200/75 bg-spruce-50/65 px-3 py-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold tracking-[-0.01em] text-spruce-900">
-            Afdækkende søgning
-          </span>
-          <span className="rounded-full bg-surface px-2 py-0.5 text-[10px] font-medium text-spruce-700 border border-spruce-200/70">
-            Intet gemmes væk
-          </span>
-        </div>
-        <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">
-          Alle valg starter som <strong className="font-semibold text-ink">Ønsker</strong>, så du også ser billigere alternativer der opfylder næsten alle krav. Lås kun til{' '}
-          <strong className="font-semibold text-spruce-800">Skal have</strong>, hvis biler uden kravet skal filtreres helt fra.
-        </p>
-      </div>
-
-      {/* Smart Danish synonym search bar */}
+    <div className={`space-y-4 ${className}`}>
+      {/* Smart Danish synonym search bar (powered by engine searchSynonyms) */}
       <CriterionSearchBar
         selectedCriteria={searchState.criteria}
         onAddOrUpdate={handleAddOrUpdate}
@@ -168,7 +165,7 @@ export function CriteriaBuilder({
         />
       )}
 
-      {/* Active criteria with inline value editors & Skal have / Ønske lock toggle */}
+      {/* Active criteria with CriterionIcon, inline value editors & Skal have / Ønske lock */}
       <ActiveCriteriaList
         criteria={searchState.criteria}
         lastAddedId={lastAddedId}
@@ -176,9 +173,10 @@ export function CriteriaBuilder({
         onToggleMustHave={handleToggleMustHave}
         onRemove={handleRemove}
         onResetAll={handleResetAll}
+        hideResetButton={hideResetButton}
       />
 
-      {/* Categorized 51-criteria shelf */}
+      {/* Categorized 53-criteria shelf with CriterionIcon on every single item */}
       <CategoryShelf
         selectedCriteria={searchState.criteria}
         onToggleCriterion={handleToggleCriterion}

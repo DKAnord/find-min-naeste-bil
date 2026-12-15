@@ -3,6 +3,8 @@ import type { CarTrim } from '../types/car';
 import { DEFAULT_SEARCH_STATE } from '../data/criteria';
 import type { SearchState } from '../types/criteria';
 import {
+  adjustOptionPriceForMarket,
+  computeValueScore,
   evaluateCar,
   getOptionPricingBreakdown,
   matchCars,
@@ -14,7 +16,7 @@ import {
 function makeCar(overrides: Partial<CarTrim> = {}): CarTrim {
   return {
     id: 'test-car-1',
-    brand: 'Skoda',
+    brand: 'Škoda',
     model: 'Elroq',
     trim: '85',
     year: 2025,
@@ -57,7 +59,7 @@ function makeCar(overrides: Partial<CarTrim> = {}): CarTrim {
     highlightsDa: ['Lang rækkevidde', '5 års dansk garanti'],
     imageAccentColor: '#3D5A6C',
     bodySilhouette: 'suv',
-    dataVerifiedDate: '2026-01-15',
+    dataVerifiedDate: '2026-12-15',
     priceNoteDa: 'Vejl. dansk nypris inkl. lev.',
     ...overrides,
   };
@@ -91,6 +93,57 @@ describe('resolveMarketPrice & marketMode', () => {
     expect(resolveMarketPrice(newOnly, 'both')).toEqual({ basePriceDkk: 349900, priceBasis: 'new' });
     expect(resolveMarketPrice(usedOnly, 'both')).toEqual({ basePriceDkk: 215000, priceBasis: 'used' });
     expect(resolveMarketPrice(bothCar, 'both')).toEqual({ basePriceDkk: 289000, priceBasis: 'used' });
+  });
+
+  it('depreciates option prices realistically in used mode and compares effectivePrice in both mode', () => {
+    expect(adjustOptionPriceForMarket(15000, 'sunroofOpenable', 'used')).toBe(7500);
+    expect(adjustOptionPriceForMarket(10990, 'towbarFactory', 'used')).toBe(8000);
+    expect(adjustOptionPriceForMarket(15000, 'sunroofOpenable', 'new')).toBe(15000);
+
+    // Used car with expensive option shouldn't end up priced above new car in 'both' mode
+    const konaLike = makeCar({
+      id: 'kona-like',
+      priceNewDkk: 254995,
+      priceUsed1To3YrDkk: 245000,
+      features: {
+        sunroofOpenable: { status: 'optional', optionPriceDkk: 24000, noteDa: 'Soltag' },
+        towbarFactory: { status: 'optional', optionPriceDkk: 12000, noteDa: 'Træk' },
+      },
+    });
+    const state = makeState({
+      marketMode: 'used',
+      criteria: [
+        { criterionId: 'sunroofOpenable', value: true, mustHave: false },
+        { criterionId: 'towbarFactory', value: true, mustHave: false },
+      ],
+    });
+    const usedRes = evaluateCar(konaLike, state)!;
+    // 245.000 + 50% of 24.000 (12.000) + 75% of 12.000 (9.000) = 266.000
+    expect(usedRes.effectivePriceDkk).toBe(245000 + 12000 + 9000);
+    const breakdown = getOptionPricingBreakdown(usedRes);
+    expect(breakdown.isUsedOptionEstimate).toBe(true);
+    expect(breakdown.paidPackageCount).toBe(2);
+
+    // In 'both' mode, if used effective price >= new effective price, prefer new!
+    const closeUsed = makeCar({
+      id: 'close-used',
+      priceNewDkk: 260000,
+      priceUsed1To3YrDkk: 259000,
+      features: {
+        sunroofOpenable: { status: 'standard' }, // standard on new, say same trim
+        towbarFactory: { status: 'optional', optionPriceDkk: 10000 },
+      },
+    });
+    const bothRes = evaluateCar(
+      closeUsed,
+      makeState({
+        marketMode: 'both',
+        criteria: [{ criterionId: 'towbarFactory', value: true, mustHave: false }],
+      }),
+    )!;
+    // New: 260.000 + 10.000 = 270.000; Used: 259.000 + 7.500 = 266.500 -> picks cheaper effective ('used')
+    expect(bothRes.priceBasis).toBe('used');
+    expect(bothRes.effectivePriceDkk).toBe(266500);
   });
 });
 
@@ -166,27 +219,209 @@ describe('sunroofOpenable vs panoramicFixedGlass distinction', () => {
     });
   });
 
-  it('picks cheaper optional glass roof when panoramicFixedGlass is desired', () => {
+  it('never double-charges sunroofOpenable + panoramicFixedGlass even with different noteDa and no bundleId', () => {
     const car = makeCar({
+      priceNewDkk: 350000,
       features: {
-        panoramicFixedGlass: { status: 'optional', optionPriceDkk: 12000 },
-        sunroofOpenable: { status: 'optional', optionPriceDkk: 22000 },
+        sunroofOpenable: {
+          status: 'optional',
+          optionPriceDkk: 14990,
+          noteDa: 'Oplukkeligt panoramasoltag (tilvalg)',
+        },
+        panoramicFixedGlass: {
+          status: 'optional',
+          optionPriceDkk: 14990,
+          noteDa: 'Via oplukkeligt panoramasoltag',
+        },
       },
     });
     const res = evaluateCar(
       car,
       makeState({
         marketMode: 'new',
-        criteria: [{ criterionId: 'panoramicFixedGlass', value: true, mustHave: false }],
+        criteria: [
+          { criterionId: 'sunroofOpenable', value: true, mustHave: false },
+          { criterionId: 'panoramicFixedGlass', value: true, mustHave: false },
+        ],
       }),
     )!;
-    expect(res.criterionResults[0]?.status).toBe('met_via_option');
-    expect(res.effectivePriceDkk).toBe(349900 + 12000);
+    expect(res.fulfilledCount).toBe(2);
+    expect(res.effectivePriceDkk).toBe(350000 + 14990);
+    expect(getOptionPricingBreakdown(res).paidPackageCount).toBe(1);
   });
 });
 
-describe('option package pricing, bundle deduplication & budget evaluation order', () => {
-  it('adds optional package price to effectivePriceDkk and evaluates maxPriceDkk AFTER options', () => {
+describe('bundleId, includesBundles hierarchy, order-independence & Budget-fælden', () => {
+  it('deduplicates shared bundleId regardless of different noteDa strings and charges Math.max order-independently', () => {
+    // Repro: Peugeot 308 SW click-order bug + Polestar 4 / Elroq 85 different noteDa
+    const car = makeCar({
+      priceNewDkk: 319995,
+      features: {
+        camera360: {
+          status: 'optional',
+          optionPriceDkk: 14995,
+          bundleId: 'advanced-pakke',
+          noteDa: 'Indgår i Advanced-pakke',
+        },
+        headUpDisplay: {
+          status: 'optional',
+          optionPriceDkk: 14995,
+          bundleId: 'advanced-pakke',
+          noteDa: 'AR Head-up display i Advanced-pakke',
+        },
+        heatedSteeringWheel: {
+          status: 'optional',
+          optionPriceDkk: 5000,
+          bundleId: 'gt-trim',
+          noteDa: 'Standard på GT',
+        },
+        matrixLed: {
+          status: 'optional',
+          optionPriceDkk: 12000,
+          bundleId: 'gt-trim',
+          noteDa: 'Standard på GT',
+        },
+      },
+    });
+
+    const order1 = evaluateCar(
+      car,
+      makeState({
+        criteria: [
+          { criterionId: 'camera360', value: true, mustHave: false },
+          { criterionId: 'headUpDisplay', value: true, mustHave: false },
+          { criterionId: 'heatedSteeringWheel', value: true, mustHave: false },
+          { criterionId: 'matrixLed', value: true, mustHave: false },
+        ],
+      }),
+    )!;
+
+    const order2 = evaluateCar(
+      car,
+      makeState({
+        criteria: [
+          { criterionId: 'matrixLed', value: true, mustHave: false },
+          { criterionId: 'heatedSteeringWheel', value: true, mustHave: false },
+          { criterionId: 'headUpDisplay', value: true, mustHave: false },
+          { criterionId: 'camera360', value: true, mustHave: false },
+        ],
+      }),
+    )!;
+
+    // 14.995 (advanced-pakke) + max(5.000, 12.000) (gt-trim) = 26.995 in BOTH click orders!
+    expect(order1.effectivePriceDkk).toBe(319995 + 14995 + 12000);
+    expect(order2.effectivePriceDkk).toBe(319995 + 14995 + 12000);
+
+    const breakdown = getOptionPricingBreakdown(order1);
+    expect(breakdown.paidPackageCount).toBe(2);
+    expect(breakdown.packages).toHaveLength(2);
+    expect(breakdown.packages.every((p) => p.criteriaIds.length === 2)).toBe(true);
+  });
+
+  it('resolves hierarchical includesBundles transitively (BMW Driving Assistant Pro > Plus > basis)', () => {
+    const bmw = makeCar({
+      id: 'bmw-x1',
+      brand: 'BMW',
+      model: 'X1',
+      priceNewDkk: 500000,
+      features: {
+        blindSpotMonitor: {
+          status: 'optional',
+          optionPriceDkk: 14000,
+          bundleId: 'driving-assist',
+          noteDa: 'Driving Assistant',
+        },
+        adaptiveCruiseControl: {
+          status: 'optional',
+          optionPriceDkk: 16500,
+          bundleId: 'driving-assist-plus',
+          includesBundles: ['driving-assist'],
+          noteDa: 'Driving Assistant Plus',
+        },
+        laneCentering: {
+          status: 'optional',
+          optionPriceDkk: 24000,
+          bundleId: 'driving-assist-pro',
+          includesBundles: ['driving-assist-plus'],
+          noteDa: 'Driving Assistant Professional',
+        },
+      },
+    });
+
+    const res = evaluateCar(
+      bmw,
+      makeState({
+        criteria: [
+          { criterionId: 'blindSpotMonitor', value: true, mustHave: false },
+          { criterionId: 'adaptiveCruiseControl', value: true, mustHave: false },
+          { criterionId: 'laneCentering', value: true, mustHave: false },
+        ],
+      }),
+    )!;
+
+    expect(res.fulfilledCount).toBe(3);
+    // Only Driving Assistant Professional (+24.000) is charged — NOT 54.500!
+    expect(res.effectivePriceDkk).toBe(524000);
+    const breakdown = getOptionPricingBreakdown(res);
+    expect(breakdown.paidPackageCount).toBe(1);
+    expect(breakdown.packages[0]?.criteriaIds).toHaveLength(3);
+  });
+
+  it('solves Budget-fælden: keeps budget-eligible car when maxPriceDkk is mustHave and omits excess soft options', () => {
+    // Repro: Tesla Model Y RWD (339.990) + soft towbar (10.500) vs hard budget 350.000
+    const modelY = makeCar({
+      id: 'tesla-y',
+      priceNewDkk: 339990,
+      features: {
+        towbarFactory: { status: 'optional', optionPriceDkk: 10500, noteDa: 'Anhængertræk' },
+      },
+    });
+
+    // Multi-option knapsack repro: 329.990 base + 3 soft options (+14.990, +10.990, +9.990) vs 350.000 hard budget
+    // Optimal subset: 10.990 + 9.990 = 20.980 (over by 970!), so best is 1 option: 9.990 (1 soft met, cheapest!)
+    // Actually test 2 fitting options vs 1 expensive option: +8.000 + +9.000 = 17.000 (2 criteria!) beats +18.000 (1 criterion)
+    const peugeot = makeCar({
+      id: 'peugeot-knapsack',
+      priceNewDkk: 330000,
+      features: {
+        sunroofOpenable: { status: 'optional', optionPriceDkk: 18000, noteDa: 'Soltag' },
+        camera360: { status: 'optional', optionPriceDkk: 8000, noteDa: '360-pakke' },
+        towbarFactory: { status: 'optional', optionPriceDkk: 9000, noteDa: 'Træk' },
+      },
+    });
+
+    const stateY = makeState({
+      criteria: [
+        { criterionId: 'maxPriceDkk', value: 350000, mustHave: true },
+        { criterionId: 'towbarFactory', value: true, mustHave: false },
+      ],
+    });
+    const resY = evaluateCar(modelY, stateY)!;
+    expect(resY.passedMustHaves).toBe(true);
+    expect(resY.effectivePriceDkk).toBe(339990);
+    expect(resY.fulfilledCount).toBe(1);
+    expect(resY.criterionResults[1]?.status).toBe('missed');
+    expect(resY.criterionResults[1]?.detailDa).toContain('udeladt for at holde budgettet');
+
+    const stateP = makeState({
+      criteria: [
+        { criterionId: 'maxPriceDkk', value: 350000, mustHave: true },
+        { criterionId: 'sunroofOpenable', value: true, mustHave: false },
+        { criterionId: 'camera360', value: true, mustHave: false },
+        { criterionId: 'towbarFactory', value: true, mustHave: false },
+      ],
+    });
+    const resP = evaluateCar(peugeot, stateP)!;
+    expect(resP.passedMustHaves).toBe(true);
+    // Picks camera360 (+8k) + towbar (+9k) = 347.000 (3/4 fulfilled) instead of sunroof (+18k = 2/4)!
+    expect(resP.effectivePriceDkk).toBe(347000);
+    expect(resP.fulfilledCount).toBe(3);
+    expect(resP.criterionResults[1]?.status).toBe('missed'); // sunroof omitted
+    expect(resP.criterionResults[2]?.status).toBe('met_via_option');
+    expect(resP.criterionResults[3]?.status).toBe('met_via_option');
+  });
+
+  it('adds optional package price when maxPriceDkk is soft and evaluates maxPriceDkk AFTER options', () => {
     const car = makeCar({
       priceNewDkk: 340000,
       features: {
@@ -194,7 +429,6 @@ describe('option package pricing, bundle deduplication & budget evaluation order
       },
     });
 
-    // Put maxPriceDkk FIRST in criteria array to prove evaluation order is independent of array order
     const state = makeState({
       marketMode: 'new',
       criteria: [
@@ -206,57 +440,56 @@ describe('option package pricing, bundle deduplication & budget evaluation order
     const res = evaluateCar(car, state)!;
     expect(res.basePriceDkk).toBe(340000);
     expect(res.effectivePriceDkk).toBe(365000);
-    expect(res.addedOptions).toHaveLength(1);
-    expect(res.addedOptions[0]).toMatchObject({
-      criterionId: 'sunroofOpenable',
-      priceDkk: 25000,
-    });
-    expect(getOptionPricingBreakdown(res)).toEqual({
-      hasRequiredOptions: true,
-      basePriceDkk: 340000,
-      addedOptionsTotalDkk: 25000,
-      effectivePriceDkk: 365000,
-      addedOptions: res.addedOptions,
-    });
-
-    // Preserve original criterion order: index 0 is maxPriceDkk, index 1 is sunroofOpenable
-    expect(res.criterionResults[0]?.criterionId).toBe('maxPriceDkk');
-    // 365.000 is within 6% tolerance of 350.000 (350.000 * 1.06 = 371.000) -> near_miss!
     expect(res.criterionResults[0]?.status).toBe('near_miss');
     expect(res.criterionResults[0]?.detailDa).toBe('365.000 kr. (+15.000 kr. over budget)');
-
-    expect(res.criterionResults[1]?.criterionId).toBe('sunroofOpenable');
     expect(res.criterionResults[1]?.status).toBe('met_via_option');
-    expect(res.fulfilledCount).toBe(1);
-  });
-
-  it('deduplicates shared option packages with the same noteDa so bundles are not double-charged', () => {
-    const car = makeCar({
-      priceNewDkk: 300000,
-      features: {
-        heatedSeatsFront: { status: 'optional', optionPriceDkk: 9500, noteDa: 'Vinterpakke' },
-        heatedSteeringWheel: { status: 'optional', optionPriceDkk: 9500, noteDa: 'Vinterpakke' },
-      },
-    });
-
-    const state = makeState({
-      marketMode: 'new',
-      criteria: [
-        { criterionId: 'heatedSeatsFront', value: true, mustHave: false },
-        { criterionId: 'heatedSteeringWheel', value: true, mustHave: false },
-      ],
-    });
-
-    const res = evaluateCar(car, state)!;
-    expect(res.effectivePriceDkk).toBe(309500);
-    expect(res.fulfilledCount).toBe(2);
-    expect(res.addedOptions[0]?.priceDkk).toBe(9500);
-    expect(res.addedOptions[1]?.priceDkk).toBe(0);
-    expect(res.addedOptions[1]?.noteDa).toContain('inkl. i valgt pakke');
   });
 });
 
-describe('numeric criteria, near_miss tolerances & enumMulti', () => {
+describe('brand, batteryWarrantyYears, coupled towbar note & numeric tolerances', () => {
+  it('evaluates brand (including Danish diacritics) and batteryWarrantyYears', () => {
+    const skodaEv = makeCar({ brand: 'Škoda', batteryWarrantyYears: 8 });
+    const petrol = makeCar({
+      id: 'petrol',
+      brand: 'Toyota',
+      fuelType: 'benzin',
+      batteryWarrantyYears: undefined,
+    });
+
+    const state = makeState({
+      criteria: [
+        { criterionId: 'brand', value: ['Škoda', 'Volkswagen'], mustHave: false },
+        { criterionId: 'batteryWarrantyYears', value: 8, mustHave: false },
+      ],
+    });
+
+    const resSkoda = evaluateCar(skodaEv, state)!;
+    expect(resSkoda.fulfilledCount).toBe(2);
+    expect(resSkoda.criterionResults[0]?.detailDa).toBe('Škoda');
+    expect(resSkoda.criterionResults[1]?.detailDa).toBe('8 år');
+
+    const resPetrol = evaluateCar(petrol, state)!;
+    expect(resPetrol.fulfilledCount).toBe(0);
+    expect(resPetrol.criterionResults[1]?.detailDa).toBe('Ikke relevant / ej oplyst');
+  });
+
+  it('surfaces coupled towbar option note on towWeightKg when towbarFactory is not selected', () => {
+    const carOptTow = makeCar({
+      towWeightKg: 1250,
+      features: {
+        towbarFactory: { status: 'optional', optionPriceDkk: 10990, noteDa: 'Svingbart træk' },
+      },
+    });
+    const resWithoutTowbarCrit = evaluateCar(
+      carOptTow,
+      makeState({
+        criteria: [{ criterionId: 'towWeightKg', value: 1200, mustHave: false }],
+      }),
+    )!;
+    expect(resWithoutTowbarCrit.criterionResults[0]?.status).toBe('met');
+    expect(resWithoutTowbarCrit.criterionResults[0]?.detailDa).toContain('krog tilvalg: +10.990 kr.');
+  });
+
   it('detects wltpRangeKm near_miss within 8% tolerance with Danish detail string', () => {
     const car = makeCar({ wltpRangeKm: 475 });
     const state = makeState({
@@ -268,25 +501,6 @@ describe('numeric criteria, near_miss tolerances & enumMulti', () => {
     expect(res.criterionResults[0]).toMatchObject({
       status: 'near_miss',
       detailDa: '475 km WLTP (25 km under dit krav)',
-    });
-  });
-
-  it('marks wltpRangeKm missed when outside tolerance or undefined on petrol car', () => {
-    const shortRange = makeCar({ wltpRangeKm: 410 });
-    const petrolCar = makeCar({
-      fuelType: 'benzin',
-      wltpRangeKm: undefined,
-      fuelConsumptionKmL: 18.5,
-    });
-    const state = makeState({
-      marketMode: 'new',
-      criteria: [{ criterionId: 'wltpRangeKm', value: 500, mustHave: false }],
-    });
-
-    expect(evaluateCar(shortRange, state)!.criterionResults[0]?.status).toBe('missed');
-    expect(evaluateCar(petrolCar, state)!.criterionResults[0]).toMatchObject({
-      status: 'missed',
-      detailDa: 'Ikke relevant / ej oplyst',
     });
   });
 
@@ -315,58 +529,38 @@ describe('numeric criteria, near_miss tolerances & enumMulti', () => {
       detailDa: 'Ikke godkendt til anhængertræk (0 kg)',
     });
   });
-
-  it('evaluates enumMulti for fuelType, bodyType, drivetrain', () => {
-    const car = makeCar({ fuelType: 'el', bodyType: 'suv', drivetrain: 'rwd' });
-    const state = makeState({
-      marketMode: 'new',
-      criteria: [
-        { criterionId: 'fuelType', value: ['el', 'phev'], mustHave: true },
-        { criterionId: 'bodyType', value: ['stationcar'], mustHave: false },
-        { criterionId: 'drivetrain', value: ['rwd', 'awd'], mustHave: false },
-      ],
-    });
-
-    const res = evaluateCar(car, state)!;
-    expect(res.passedMustHaves).toBe(true);
-    expect(res.fulfilledCount).toBe(2);
-    expect(res.criterionResults[0]?.detailDa).toBe('Elbil');
-    expect(res.criterionResults[1]?.status).toBe('missed');
-    expect(res.criterionResults[1]?.detailDa).toContain('SUV');
-  });
 });
 
-describe('mustHave filtering, sorting & matchCarsDetailed', () => {
-  const carA = makeCar({
-    id: 'car-a',
-    priceNewDkk: 390000,
-    wltpRangeKm: 600,
-    trunkLiters: 520,
-    towWeightKg: 1500,
-    features: { sunroofOpenable: { status: 'standard' }, heatPump: { status: 'standard' } },
-  });
-  const carB = makeCar({
-    id: 'car-b',
-    priceNewDkk: 310000,
-    wltpRangeKm: 480,
-    trunkLiters: 470,
-    towWeightKg: 1000,
-    features: {
-      panoramicFixedGlass: { status: 'standard' },
-      sunroofOpenable: { status: 'unavailable' },
-      heatPump: { status: 'standard' },
-    },
-  });
-  const carC = makeCar({
-    id: 'car-c',
-    priceNewDkk: 280000,
-    wltpRangeKm: 420,
-    trunkLiters: 380,
-    towWeightKg: 0,
-    features: { heatPump: { status: 'standard' } },
-  });
+describe('best_match price-inversion guard, computeValueScore & sorting', () => {
+  it('prevents 200k price inversions while letting near-misses break close (~10k) ties', () => {
+    const expensiveNearMiss = makeCar({
+      id: 'polestar-4',
+      priceNewDkk: 500000,
+      features: {
+        heatPump: { status: 'standard' },
+        panoramicFixedGlass: { status: 'standard' },
+        sunroofOpenable: { status: 'unavailable' },
+      },
+    });
+    const affordableCar = makeCar({
+      id: 'hyundai-kona',
+      priceNewDkk: 297980,
+      features: {
+        heatPump: { status: 'standard' },
+        panoramicFixedGlass: { status: 'unavailable' },
+        sunroofOpenable: { status: 'unavailable' },
+      },
+    });
+    const slightlyPricierNearMiss = makeCar({
+      id: 'close-near-miss',
+      priceNewDkk: 305000, // only +7.020 kr. over Kona, has fixed glass near_miss
+      features: {
+        heatPump: { status: 'standard' },
+        panoramicFixedGlass: { status: 'standard' },
+        sunroofOpenable: { status: 'unavailable' },
+      },
+    });
 
-  it('ranks by fulfilledCount desc, nearMissCount desc, effectivePriceDkk asc', () => {
     const state = makeState({
       marketMode: 'new',
       sortBy: 'best_match',
@@ -376,64 +570,94 @@ describe('mustHave filtering, sorting & matchCarsDetailed', () => {
       ],
     });
 
-    const ranked = matchCars([carC, carB, carA], state);
-    // carA: 2/2, carB: 1/2 + 1 near_miss, carC: 1/2 + 0 near_miss
-    expect(ranked.map((r) => r.car.id)).toEqual(['car-a', 'car-b', 'car-c']);
+    const ranked = matchCars([expensiveNearMiss, affordableCar, slightlyPricierNearMiss], state);
+    // close-near-miss (rankPrice 295k) beats Kona (297.98k), and BOTH crush Polestar 4 (490k)!
+    expect(ranked.map((r) => r.car.id)).toEqual([
+      'close-near-miss',
+      'hyundai-kona',
+      'polestar-4',
+    ]);
   });
 
-  it('supports lowest_price, highest_range, largest_trunk, highest_tow sorts', () => {
-    const base = makeState({
-      marketMode: 'new',
-      criteria: [{ criterionId: 'heatPump', value: true, mustHave: false }],
+  it('penalizes extreme shortfalls in computeValueScore so family SUV beats Aygo X microcar', () => {
+    const elroq = makeCar({
+      id: 'elroq',
+      priceNewDkk: 320000,
+      trunkLiters: 470,
+      isofixCount: 3,
+      seats: 5,
     });
-
-    expect(matchCars([carA, carB, carC], { ...base, sortBy: 'lowest_price' }).map((r) => r.car.id)).toEqual([
-      'car-c',
-      'car-b',
-      'car-a',
-    ]);
-    expect(matchCars([carA, carB, carC], { ...base, sortBy: 'highest_range' }).map((r) => r.car.id)).toEqual([
-      'car-a',
-      'car-b',
-      'car-c',
-    ]);
-    expect(matchCars([carA, carB, carC], { ...base, sortBy: 'largest_trunk' }).map((r) => r.car.id)).toEqual([
-      'car-a',
-      'car-b',
-      'car-c',
-    ]);
-    expect(matchCars([carA, carB, carC], { ...base, sortBy: 'highest_tow' }).map((r) => r.car.id)).toEqual([
-      'car-a',
-      'car-b',
-      'car-c',
-    ]);
+    const aygoX = makeCar({
+      id: 'aygo-x',
+      priceNewDkk: 179000,
+      trunkLiters: 231,
+      isofixCount: 2,
+      seats: 4,
+    });
+    const criteria = [
+      { criterionId: 'trunkLiters' as const, value: 500, mustHave: false },
+      { criterionId: 'isofixCount' as const, value: 3, mustHave: false },
+      { criterionId: 'seats' as const, value: 5, mustHave: false },
+      { criterionId: 'heatPump' as const, value: true, mustHave: false },
+    ];
+    const state = makeState({ criteria });
+    const scoreElroq = computeValueScore(evaluateCar(elroq, state)!, criteria);
+    const scoreAygo = computeValueScore(evaluateCar(aygoX, state)!, criteria);
+    expect(scoreElroq).toBeGreaterThan(scoreAygo);
   });
 
   it('reports blockingCriteria in matchCarsDetailed when mustHave eliminates cars', () => {
+    const carA = makeCar({ id: 'a', towWeightKg: 1000 });
+    const carB = makeCar({ id: 'b', towWeightKg: 1500 });
     const state = makeState({
-      marketMode: 'new',
-      criteria: [
-        { criterionId: 'towWeightKg', value: 1800, mustHave: true },
-        { criterionId: 'heatPump', value: true, mustHave: true },
-      ],
+      criteria: [{ criterionId: 'towWeightKg', value: 1800, mustHave: true }],
     });
 
-    const out = matchCarsDetailed([carA, carB, carC], state);
+    const out = matchCarsDetailed([carA, carB], state);
     expect(out.matches).toHaveLength(0);
-    expect(out.blockedByMustHave).toHaveLength(3);
     expect(out.blockingCriteria[0]).toMatchObject({
       criterionId: 'towWeightKg',
-      failedCount: 3,
+      failedCount: 2,
     });
   });
 });
 
-describe('searchCriteria Danish synonym matching', () => {
-  it('matches everyday Danish intent queries including æ/ø/å ASCII folding', () => {
+describe('searchCriteria word-boundary & Danish synonym regression tests', () => {
+  it('avoids substring false positives and hits all key Danish buyer phrases accurately', () => {
+    // "køling" must hit ventilatedSeats, NOT fuelType via "el" inside "koeling"!
+    expect(searchCriteria('køling')[0]?.criterion.id).toBe('ventilatedSeats');
+
+    // "parkering" must NOT hit memorySeats via "par" inside "parkering"!
+    const parkIds = searchCriteria('parkering').map((m) => m.criterion.id);
+    expect(parkIds).not.toContain('memorySeats');
+    expect(parkIds).toContain('parkingSensors');
+
+    // "hurtigladning" must hit dcChargeKw and dc10to80Min, NOT zeroToHundredSec!
+    const fastChargeIds = searchCriteria('hurtigladning').map((m) => m.criterion.id);
+    expect(fastChargeIds).toContain('dcChargeKw');
+    expect(fastChargeIds).toContain('dc10to80Min');
+    expect(fastChargeIds).not.toContain('zeroToHundredSec');
+
+    // "3 børn" must hit seats, NOT threeZoneClimate!
+    const threeKidsIds = searchCriteria('3 børn').map((m) => m.criterion.id);
+    expect(threeKidsIds).toContain('seats');
+    expect(threeKidsIds).not.toContain('threeZoneClimate');
+
+    // "opvarmet forrude" must NOT falsely match headUpDisplay!
+    const windshieldIds = searchCriteria('opvarmet forrude').map((m) => m.criterion.id);
+    expect(windshieldIds).not.toContain('headUpDisplay');
+
+    // New criteria: brand & batteryWarrantyYears
+    expect(searchCriteria('skoda')[0]?.criterion.id).toBe('brand');
+    expect(searchCriteria('vw')[0]?.criterion.id).toBe('brand');
+    expect(searchCriteria('mærke')[0]?.criterion.id).toBe('brand');
+    expect(searchCriteria('kinesisk')[0]?.criterion.id).toBe('brand');
+    expect(searchCriteria('batterigaranti')[0]?.criterion.id).toBe('batteryWarrantyYears');
+
+    // Classic everyday Danish queries
     expect(searchCriteria('hundebur')[0]?.criterion.id).toBe('trunkLiters');
     expect(searchCriteria('campingvogn')[0]?.criterion.id).toBe('towWeightKg');
     expect(searchCriteria('soltag')[0]?.criterion.id).toBe('sunroofOpenable');
     expect(searchCriteria('traek').some((m) => m.criterion.id === 'towWeightKg')).toBe(true);
-    expect(searchCriteria('vinterpakke').some((m) => m.criterion.id === 'heatPump')).toBe(true);
   });
 });

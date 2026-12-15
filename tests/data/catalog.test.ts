@@ -47,6 +47,7 @@ describe('Danish Car Catalog — Automated Data Integrity Suite', () => {
       'DUPLICATE_ID',
       'DUPLICATE_TRIM_SIGNATURE',
       'BRAND_CASING_INCONSISTENCY',
+      'BRAND_NOT_IN_CRITERIA',
       'DUPLICATE_BRAND_PREFIX_IN_MODEL',
       'INVALID_DATE',
       'INVALID_COLOR',
@@ -72,6 +73,7 @@ describe('Danish Car Catalog — Automated Data Integrity Suite', () => {
       'PRICE_USED_NOT_LOWER',
       'DEPRECIATION_OUT_OF_RANGE',
       'OWNER_TAX_OUT_OF_RANGE',
+      'STALE_2025_OWNER_TAX',
       'FOREIGN_CURRENCY_MENTION',
     ]);
     expect(pricingErrors, formatIssues(pricingErrors)).toEqual([]);
@@ -97,9 +99,11 @@ describe('Danish Car Catalog — Automated Data Integrity Suite', () => {
       'ICE_HAS_EV_RANGE',
       'ICE_HAS_EV_BATTERY',
       'ICE_HAS_DC_CHARGE',
+      'HYBRID_AUTOMATIC_STANDARD',
       'POWER_OUT_OF_RANGE',
       'ACCEL_OUT_OF_RANGE',
       'TRUNK_OUT_OF_RANGE',
+      'SEVEN_SEATER_TRUNK_BEHIND_2ND_ROW',
       'TRUNK_MAX_INVALID',
       'FRUNK_OUT_OF_RANGE',
       'ISOFIX_INVALID',
@@ -122,7 +126,13 @@ describe('Danish Car Catalog — Automated Data Integrity Suite', () => {
       'INVALID_FEATURE_STATUS',
       'OPTION_PRICE_OUT_OF_RANGE',
       'NON_OPTIONAL_HAS_PRICE',
+      'NON_OPTIONAL_HAS_BUNDLE',
+      'INVALID_BUNDLE_ID',
+      'INVALID_INCLUDES_BUNDLES',
+      'BUNDLE_SELF_INCLUDE',
       'TOWBAR_STANDARD_ZERO_TOW',
+      'TOWBAR_MISSING_FOR_TOWABLE_CAR',
+      'SUNROOF_GLASS_MISSING_BUNDLE',
     ]);
     expect(featureErrors, formatIssues(featureErrors)).toEqual([]);
   });
@@ -171,7 +181,7 @@ describe('Catalog Validator Guardrails (Self-Test)', () => {
     fuelType: 'el',
     priceNewDkk: 349990,
     priceUsed1To3YrDkk: 265000,
-    monthlyOwnerTaxDkk: 70,
+    monthlyOwnerTaxDkk: 77,
     warrantyYears: 4,
     batteryWarrantyYears: 8,
     euroNcapStars: 5,
@@ -196,6 +206,7 @@ describe('Catalog Validator Guardrails (Self-Test)', () => {
       automaticTransmission: { status: 'standard' },
       panoramicFixedGlass: { status: 'standard' },
       sunroofOpenable: { status: 'unavailable', noteDa: 'Kun fast glastag' },
+      towbarFactory: { status: 'optional', optionPriceDkk: 10500, noteDa: 'Aftageligt anhængertræk' },
     },
     highlightsDa: ['Lang rækkevidde', 'Stort bagagerum'],
     imageAccentColor: '#334155',
@@ -239,5 +250,25 @@ describe('Catalog Validator Guardrails (Self-Test)', () => {
     const res = validateCatalog([broken], { evCars: [broken], iceHybridCars: [] });
     expect(res.errors.some((e) => e.code === 'DEPRECIATION_OUT_OF_RANGE')).toBe(true);
     expect(res.errors.some((e) => e.code === 'OPTION_PRICE_OUT_OF_RANGE')).toBe(true);
+  });
+
+  it('catches missing towbarFactory on towable cars, 3rd-row trunkLiters on 7-seaters, and unbundled sunroof+glass options', () => {
+    const broken: CarTrim = {
+      ...sampleValidEv,
+      brand: 'Kia',
+      model: 'EV9',
+      seats: 7,
+      trunkLiters: 333,
+      towWeightKg: 1500,
+      features: {
+        automaticTransmission: { status: 'standard' },
+        sunroofOpenable: { status: 'optional', optionPriceDkk: 14999, noteDa: 'Soltag' },
+        panoramicFixedGlass: { status: 'optional', optionPriceDkk: 14999, noteDa: 'Via soltag' },
+      },
+    };
+    const res = validateCatalog([broken], { evCars: [broken], iceHybridCars: [] });
+    expect(res.errors.some((e) => e.code === 'TOWBAR_MISSING_FOR_TOWABLE_CAR')).toBe(true);
+    expect(res.errors.some((e) => e.code === 'SEVEN_SEATER_TRUNK_BEHIND_2ND_ROW')).toBe(true);
+    expect(res.errors.some((e) => e.code === 'SUNROOF_GLASS_MISSING_BUNDLE')).toBe(true);
   });
 });

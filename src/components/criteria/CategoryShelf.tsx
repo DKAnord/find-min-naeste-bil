@@ -1,14 +1,5 @@
-import { useMemo, useState, type ComponentType } from 'react';
-import {
-  Check,
-  ChevronDown,
-  Package,
-  Plus,
-  ShieldCheck,
-  Sun,
-  Wallet,
-  Zap,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
 import { CRITERIA_CATALOG, CRITERIA_CATEGORIES } from '../../data/criteria';
 import type {
   CriterionCategory,
@@ -16,6 +7,7 @@ import type {
   CriterionId,
   SelectedCriterion,
 } from '../../types/criteria';
+import { CategoryIcon, CriterionIcon } from '../visuals/CriterionIcon';
 import { formatCriterionValueDa } from './searchHelpers';
 
 export interface CategoryShelfProps {
@@ -23,17 +15,6 @@ export interface CategoryShelfProps {
   onToggleCriterion: (criterionId: CriterionId) => void;
   className?: string;
 }
-
-const CATEGORY_ICONS: Record<
-  CriterionCategory,
-  ComponentType<{ className?: string; strokeWidth?: number }>
-> = {
-  drivmiddel: Zap,
-  plads: Package,
-  komfort: Sun,
-  koersel: ShieldCheck,
-  oekonomi: Wallet,
-};
 
 export function CategoryShelf({
   selectedCriteria,
@@ -78,17 +59,16 @@ export function CategoryShelf({
   return (
     <section aria-label="Kategoriserede bilkriterier" className={className}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
+        <h2 className="text-[13px] font-bold tracking-[-0.01em] text-ink">
           Alle kriterier
         </h2>
-        <span className="tabular-nums text-[11px] text-ink-muted">
+        <span className="tabular-nums text-xs font-medium text-[#54645D]">
           {CRITERIA_CATALOG.length} valgmuligheder
         </span>
       </div>
 
-      <div className="divide-y divide-border-subtle overflow-hidden rounded-[var(--radius-card)] border border-border-subtle bg-surface">
+      <div className="divide-y divide-slate-200/80 overflow-hidden rounded-[14px] border border-slate-200 bg-white">
         {CRITERIA_CATEGORIES.map((category) => {
-          const Icon = CATEGORY_ICONS[category.id];
           const allItems = criteriaByCategory[category.id];
           const popularItems = allItems.filter((item) => item.popular);
           const isOpen = openCategories[category.id];
@@ -110,46 +90,38 @@ export function CategoryShelf({
                 type="button"
                 onClick={() => toggleCategory(category.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between gap-2.5 px-3.5 py-3 text-left transition-colors hover:bg-surface-subtle/60"
+                className="flex min-h-[52px] w-full items-center justify-between gap-2.5 px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
-                      activeInCategory > 0
-                        ? 'border-spruce-200 bg-spruce-50 text-spruce-700'
-                        : 'border-border-subtle bg-surface-subtle text-ink-secondary'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.85} />
-                  </span>
+                  <CategoryIcon category={category.id} size={15} withBadge />
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-[13px] font-semibold text-ink">
+                      <span className="truncate text-[13px] font-bold text-ink">
                         {category.labelDa}
                       </span>
                       {activeInCategory > 0 && (
-                        <span className="tabular-nums rounded-full bg-spruce-700 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+                        <span className="tabular-nums rounded-full bg-[#0F766E] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
                           {activeInCategory}
                         </span>
                       )}
                     </div>
-                    <p className="truncate text-[11px] text-ink-muted">
+                    <p className="truncate text-xs text-[#54645D]">
                       {category.descriptionDa}
                     </p>
                   </div>
                 </div>
 
                 <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-ink-muted transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-spruce-700' : ''
+                  className={`h-4 w-4 shrink-0 text-[#54645D] transition-transform duration-200 ${
+                    isOpen ? 'rotate-180 text-[#0F766E]' : ''
                   }`}
-                  strokeWidth={1.85}
+                  strokeWidth={2}
                 />
               </button>
 
               <div className="showroom-accordion" data-open={isOpen ? 'true' : 'false'}>
                 <div className="showroom-accordion-inner">
-                  <div className="border-t border-border-subtle/60 bg-canvas/55 px-3 pb-3 pt-2.5">
+                  <div className="border-t border-slate-200/70 bg-[#F8FAFC] px-3 pb-3 pt-2.5">
                     <div className="flex flex-wrap gap-1.5">
                       {visibleItems.map((def) => {
                         const selected = selectedMap.get(def.id);
@@ -167,29 +139,31 @@ export function CategoryShelf({
                             onClick={() => onToggleCriterion(def.id)}
                             aria-pressed={isSelected}
                             title={def.descriptionDa}
-                            className={`group inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-left text-xs font-medium transition-all ${
+                            className={`group inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 py-1 text-left text-xs font-medium transition-colors duration-150 ${
                               isSelected
-                                ? 'border-spruce-700 bg-spruce-700 text-white shadow-2xs hover:bg-spruce-600'
-                                : 'border-border-subtle bg-surface text-ink-secondary hover:border-spruce-600/50 hover:bg-spruce-50/60 hover:text-ink'
+                                ? 'border-[#0F766E] bg-[#0F766E] text-white shadow-2xs hover:bg-[#0D9488]'
+                                : 'border-slate-200 bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:bg-slate-50'
                             }`}
                           >
-                            {isSelected ? (
-                              <Check className="h-3 w-3 shrink-0" strokeWidth={2.5} />
-                            ) : (
-                              <Plus
-                                className="h-3 w-3 shrink-0 text-ink-muted group-hover:text-spruce-700"
-                                strokeWidth={2.25}
-                              />
-                            )}
-                            <span className="truncate">{def.shortLabelDa}</span>
+                            <CriterionIcon
+                              criterionId={def.id}
+                              size={14}
+                              withBadge={!isSelected}
+                              tone={isSelected ? 'current' : 'auto'}
+                              className="shrink-0"
+                            />
+                            <span className="truncate font-semibold">{def.shortLabelDa}</span>
                             {hintText && def.type !== 'boolean' && (
                               <span
-                                className={`tabular-nums shrink-0 text-[10px] ${
-                                  isSelected ? 'text-spruce-100' : 'text-ink-muted'
+                                className={`tabular-nums shrink-0 text-[11px] ${
+                                  isSelected ? 'text-[#CCFBF1]' : 'text-[#54645D]'
                                 }`}
                               >
                                 {hintText}
                               </span>
+                            )}
+                            {isSelected && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-[#6EE7B7]" strokeWidth={2.5} />
                             )}
                           </button>
                         );
@@ -205,7 +179,7 @@ export function CategoryShelf({
                             [category.id]: !isShowingAll,
                           }))
                         }
-                        className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-spruce-700 transition-colors hover:text-spruce-600"
+                        className="mt-2.5 inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0D9488]"
                       >
                         {isShowingAll ? (
                           <span>Vis kun mest populære</span>

@@ -1,8 +1,25 @@
 export {
+  BurnoutLogo,
+  type BurnoutLogoProps,
+  type BurnoutLogoVariant,
+  type BurnoutLogoSize,
+} from './BurnoutLogo';
+
+export {
+  CriterionIcon,
+  CategoryIcon,
+  type CriterionIconProps,
+  type CategoryIconProps,
+  type CriterionIconTone,
+  type KnownCriterionIconId,
+} from './CriterionIcon';
+
+export {
   CarSilhouette,
   extractCarVisualProps,
   type CarSilhouetteProps,
   type CarSilhouetteSize,
+  type CarSilhouetteTheme,
 } from './CarSilhouette';
 
 export {
@@ -10,11 +27,13 @@ export {
   type MatchScoreRingProps,
   type MatchScoreRingSize,
   type MatchScoreRingVariant,
+  type MatchScoreRingSurface,
 } from './MatchScoreRing';
 
 export {
   ParetoValueChart,
   type ParetoValueChartProps,
+  type ParetoValueChartTheme,
 } from './ParetoValueChart';
 
 export {
@@ -25,6 +44,7 @@ export {
   TowMeter,
   type SpecMeterProps,
   type SpecMeterTone,
+  type SpecMeterSurface,
   type RangeMeterProps,
   type ChargeMeterProps,
   type TrunkMeterProps,
@@ -35,5 +55,6 @@ export {
   HeroBackdrop,
   ShowroomHero,
   type HeroBackdropProps,
+  type HeroBackdropTheme,
   type ShowroomHeroProps,
 } from './HeroBackdrop';

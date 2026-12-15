@@ -1,18 +1,18 @@
 {
-  "name": "Find Min Næste Bil",
+  "name": "Find Ronni's næste bil",
   "short_name": "Næste Bil",
-  "description": "Dansk kriteriebaseret bilvælger med kompromis-motor til nye og nyere brugte biler.",
+  "description": "Afdækkende dansk bilsøgning med tilvalgs-transparens og kloge kompromiser til nye og nyere brugte biler.",
   "lang": "da",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#F7F8F6",
-  "theme_color": "#14453D",
+  "background_color": "#0B0F14",
+  "theme_color": "#0B0F14",
   "categories": ["shopping", "utilities", "finance"],
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

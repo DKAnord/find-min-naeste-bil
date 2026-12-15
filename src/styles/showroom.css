@@ -1,43 +1,55 @@
 /* ==========================================================================
-   Scandinavian Automotive Showroom — Micro-Interactions & Controls
-   Calm, tactile Nordic clarity. Strictly respects prefers-reduced-motion.
+   Awwwards V2 — Obsidian & Ember Automotive Showroom Styles
+   Kinetic depth, high-contrast WCAG AA clarity, strict reduced-motion respect.
    ========================================================================== */
 
-/* Frosted glass sticky header */
+/* Typographic balance & pretty wrapping across headings and copy */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* V2 Obsidian frosted glass sticky header */
 .showroom-glass {
-  background-color: rgba(255, 255, 255, 0.88);
+  background-color: rgba(11, 15, 20, 0.92);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+}
+
+/* Light frosted glass surface for secondary overlays */
+.showroom-glass-light {
+  background-color: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(14px) saturate(1.15);
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
 }
 
-/* Subtle architectural showroom hero backdrop surface */
+/* Architectural showroom hero surface fallback */
 .showroom-hero {
-  background:
-    radial-gradient(
-      900px 340px at 85% -10%,
-      rgba(20, 69, 61, 0.055) 0%,
-      rgba(20, 69, 61, 0) 68%
-    ),
-    linear-gradient(180deg, #ffffff 0%, #f7f8f6 100%);
+  background: linear-gradient(165deg, #0b0f14 0%, #111824 54%, #161f2d 100%);
 }
 
-/* Gentle studio elevation lift on hover */
+/* Crisp porcelain showroom card hover with subtle 3D elevation */
 .showroom-card-hover {
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms ease,
+    box-shadow 220ms ease,
     border-color 180ms ease,
     background-color 180ms ease;
 }
 
 .showroom-card-hover:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   box-shadow:
-    0 2px 4px rgba(20, 27, 25, 0.04),
-    0 8px 20px rgba(20, 27, 25, 0.055);
+    0 4px 10px rgba(15, 23, 42, 0.05),
+    0 14px 30px rgba(15, 23, 42, 0.08);
 }
 
-/* Smooth CSS grid-row accordion transitions */
+/* Smooth CSS grid-row accordion transitions — hides closed controls from keyboard focus */
 .showroom-accordion {
   display: grid;
   grid-template-rows: 0fr;
@@ -51,29 +63,37 @@
 .showroom-accordion > .showroom-accordion-inner {
   overflow: hidden;
   min-height: 0;
+  visibility: hidden;
+  transition: visibility 0ms linear 220ms;
 }
 
-/* Custom sleek Nordic range slider */
+.showroom-accordion[data-open='true'] > .showroom-accordion-inner {
+  visibility: visible;
+  transition: visibility 0ms linear 0ms;
+}
+
+/* Custom sleek precision range slider */
 .showroom-range {
   --range-progress: 50%;
-  --range-fill: var(--color-spruce-700, #14453d);
-  --range-track: var(--color-border-subtle, #e2e7e1);
+  --range-fill: #0f766e;
+  --range-track: #dbe3ea;
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 24px;
+  height: 28px;
   background: transparent;
   cursor: pointer;
   touch-action: pan-y;
 }
 
-.showroom-range--amber {
-  --range-fill: var(--color-amber-ink, #844d0b);
-  --range-track: var(--color-amber-border, #e8cf9c);
+.showroom-range--amber,
+.showroom-range--ember {
+  --range-fill: #ea580c;
+  --range-track: #fed7aa;
 }
 
 .showroom-range::-webkit-slider-runnable-track {
-  height: 5px;
+  height: 6px;
   border-radius: 9999px;
   background: linear-gradient(
     to right,
@@ -87,13 +107,13 @@
 .showroom-range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
-  margin-top: -6.5px;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid var(--range-fill);
-  box-shadow: 0 1px 3px rgba(20, 27, 25, 0.16);
+  border: 2.5px solid var(--range-fill);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
   transition:
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 150ms ease;
@@ -101,7 +121,7 @@
 
 .showroom-range:hover::-webkit-slider-thumb {
   transform: scale(1.08);
-  box-shadow: 0 2px 6px rgba(20, 27, 25, 0.22);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.24);
 }
 
 .showroom-range:active::-webkit-slider-thumb {
@@ -114,29 +134,36 @@
 
 .showroom-range:focus-visible::-webkit-slider-thumb {
   box-shadow:
-    0 0 0 3px rgba(29, 94, 83, 0.24),
-    0 1px 3px rgba(20, 27, 25, 0.16);
+    0 0 0 3px rgba(15, 118, 110, 0.28),
+    0 2px 6px rgba(15, 23, 42, 0.18);
+}
+
+.showroom-range--amber:focus-visible::-webkit-slider-thumb,
+.showroom-range--ember:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 3px rgba(234, 88, 12, 0.28),
+    0 2px 6px rgba(15, 23, 42, 0.18);
 }
 
 .showroom-range::-moz-range-track {
-  height: 5px;
+  height: 6px;
   border-radius: 9999px;
   background: var(--range-track);
 }
 
 .showroom-range::-moz-range-progress {
-  height: 5px;
+  height: 6px;
   border-radius: 9999px;
   background: var(--range-fill);
 }
 
 .showroom-range::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 2px solid var(--range-fill);
-  box-shadow: 0 1px 3px rgba(20, 27, 25, 0.16);
+  border: 2.5px solid var(--range-fill);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
   transition:
     transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 150ms ease;
@@ -148,25 +175,25 @@
 
 .showroom-range:focus-visible::-moz-range-thumb {
   box-shadow:
-    0 0 0 3px rgba(29, 94, 83, 0.24),
-    0 1px 3px rgba(20, 27, 25, 0.16);
+    0 0 0 3px rgba(15, 118, 110, 0.28),
+    0 2px 6px rgba(15, 23, 42, 0.18);
 }
 
 /* Touch-friendly range thumb on coarse pointers */
 @media (pointer: coarse) {
   .showroom-range {
-    height: 36px;
+    height: 38px;
   }
 
   .showroom-range::-webkit-slider-thumb {
-    width: 22px;
-    height: 22px;
-    margin-top: -8.5px;
+    width: 24px;
+    height: 24px;
+    margin-top: -9px;
   }
 
   .showroom-range::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
   }
 }
 
@@ -217,7 +244,7 @@
 /* Subtle refined scrollbar for sticky desktop criteria sidebar */
 .showroom-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #d4dcd3 transparent;
+  scrollbar-color: #cbd5e1 transparent;
 }
 
 .showroom-scrollbar::-webkit-scrollbar {
@@ -230,12 +257,12 @@
 }
 
 .showroom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #d4dcd3;
+  background-color: #cbd5e1;
   border-radius: 9999px;
 }
 
 .showroom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #b4c1b3;
+  background-color: #94a3b8;
 }
 
 /* Safe-area inset helpers for PWA & Capacitor */

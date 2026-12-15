@@ -1,5 +1,11 @@
 export {
+  adjustOptionPriceForMarket,
+  BUNDLE_INCLUDED_SUFFIX,
+  computeValueScore,
   evaluateCar,
+  evaluateNumericCriterion,
+  getNumericMetric,
+  getNumericShortfallRatio,
   getOptionPricingBreakdown,
   isCriterionFulfilled,
   matchCars,
@@ -8,6 +14,7 @@ export {
   sortMatchResults,
   type BlockingCriterionSummary,
   type MatchCarsOutput,
+  type OptionPackageSummary,
   type OptionPricingBreakdown,
   type ResolvedMarketPrice,
 } from './matcher';
@@ -15,7 +22,10 @@ export {
 export {
   findCompromiseForMatch,
   findCompromisesForMatch,
+  findOptionSavingsTip,
   findTopCompromises,
+  formatCriterionDropLabelDa,
+  formatDroppedListDa,
   type CompromiseOptions,
 } from './compromise';
 

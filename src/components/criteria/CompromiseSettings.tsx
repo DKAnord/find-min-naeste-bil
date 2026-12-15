@@ -1,5 +1,5 @@
-import type { CSSProperties } from 'react';
-import { Lightbulb } from 'lucide-react';
+import { useId, type CSSProperties } from 'react';
+import { Flame } from 'lucide-react';
 import type { SearchState } from '../../types/criteria';
 
 export interface CompromiseSettingsProps {
@@ -23,25 +23,26 @@ export function CompromiseSettings({
   onToggleEnabled,
   className = '',
 }: CompromiseSettingsProps) {
+  const sliderId = useId();
   const clampedPct = Math.min(MAX_PCT, Math.max(MIN_PCT, compromiseMinSavingsPct));
   const progressPct = ((clampedPct - MIN_PCT) / (MAX_PCT - MIN_PCT)) * 100;
 
   return (
     <section
       aria-label="Indstillinger for smarte kompromisser"
-      className={`rounded-[var(--radius-card)] border border-amber-border/80 bg-amber-bg/55 p-3.5 ${className}`}
+      className={`rounded-[14px] border border-[#FDBA74]/85 bg-[#FFF7ED]/85 p-3.5 ${className}`}
     >
       <div className="flex items-start justify-between gap-2.5">
-        <div className="flex items-start gap-2">
-          <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-bg border border-amber-border text-amber-ink">
-            <Lightbulb className="h-4 w-4" strokeWidth={1.85} />
+        <div className="flex items-start gap-2.5">
+          <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[#FDBA74] bg-[#FFEDD5] text-[#C2410C]">
+            <Flame className="h-4 w-4" strokeWidth={2} />
           </span>
           <div>
-            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
+            <h3 className="text-[13px] font-bold tracking-[-0.01em] text-ink">
               Smarte kompromisser
             </h3>
-            <p className="text-[11px] leading-snug text-ink-secondary">
-              Vis biler der opfylder 1–2 færre ønsker, men er markant billigere end billigste top-match.
+            <p className="mt-0.5 text-xs leading-snug text-ink-secondary">
+              Vis biler der opfylder 1–2 færre ønsker, men sparer dig stort mod billigste top-match.
             </p>
           </div>
         </div>
@@ -53,14 +54,14 @@ export function CompromiseSettings({
             aria-checked={enabled}
             aria-label="Vis smarte kompromisser"
             onClick={() => onToggleEnabled(!enabled)}
-            className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors ${
+            className={`relative mt-0.5 inline-flex h-7 w-11 shrink-0 items-center rounded-full border transition-colors ${
               enabled
-                ? 'border-amber-ink/40 bg-amber-ink'
-                : 'border-border-strong bg-surface-muted'
+                ? 'border-[#C2410C] bg-[#EA580C]'
+                : 'border-slate-300 bg-slate-200'
             }`}
           >
             <span
-              className={`inline-block h-4 w-4 rounded-full bg-white shadow-xs transition-transform ${
+              className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
                 enabled ? 'translate-x-5' : 'translate-x-0.5'
               }`}
             />
@@ -69,21 +70,21 @@ export function CompromiseSettings({
       </div>
 
       {enabled && (
-        <div className="mt-3.5 space-y-3.5 border-t border-amber-border/60 pt-3">
+        <div className="mt-3.5 space-y-3.5 border-t border-[#FDBA74]/70 pt-3">
           {/* Min savings percentage slider */}
           <div>
             <div className="flex items-baseline justify-between gap-2 text-xs">
-              <label htmlFor="compromise-min-savings" className="text-ink-secondary">
+              <label htmlFor={sliderId} className="font-medium text-ink-secondary">
                 Vis kompromisser der er mindst
               </label>
-              <span className="tabular-nums rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-amber-ink border border-amber-border/80">
+              <span className="tabular-nums rounded-full border border-[#FDBA74] bg-white px-2.5 py-0.5 text-xs font-bold text-[#9A3412]">
                 {clampedPct} % billigere
               </span>
             </div>
 
             <div className="mt-1.5">
               <input
-                id="compromise-min-savings"
+                id={sliderId}
                 type="range"
                 min={MIN_PCT}
                 max={MAX_PCT}
@@ -96,9 +97,9 @@ export function CompromiseSettings({
                   })
                 }
                 style={{ '--range-progress': `${progressPct}%` } as CSSProperties}
-                className="showroom-range showroom-range--amber"
+                className="showroom-range showroom-range--ember"
               />
-              <div className="mt-0.5 flex justify-between text-[10px] tabular-nums text-ink-muted">
+              <div className="mt-0.5 flex justify-between text-[11px] font-medium tabular-nums text-[#7C2D12]/80">
                 <span>5 %</span>
                 <span>10 %</span>
                 <span>15 %</span>
@@ -110,13 +111,13 @@ export function CompromiseSettings({
 
           {/* Max criteria dropped */}
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-ink-secondary">
+            <span className="text-xs font-medium text-ink-secondary">
               Tillad færre opfyldte ønsker
             </span>
             <div
               role="group"
               aria-label="Maks. antal fravalgte ønsker i kompromisforslag"
-              className="inline-flex rounded-[9px] border border-amber-border/80 bg-surface p-0.5"
+              className="inline-flex rounded-[10px] border border-[#FDBA74] bg-white p-0.5"
             >
               {([1, 2] as const).map((drop) => {
                 const active = maxCompromiseDrop === drop;
@@ -131,10 +132,10 @@ export function CompromiseSettings({
                         maxCompromiseDrop: drop,
                       })
                     }
-                    className={`rounded-[7px] px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`min-h-[32px] rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors ${
                       active
-                        ? 'bg-amber-ink text-white shadow-2xs'
-                        : 'text-ink-secondary hover:text-ink'
+                        ? 'bg-[#C2410C] text-white shadow-2xs'
+                        : 'bg-transparent text-ink-secondary hover:text-ink'
                     }`}
                   >
                     Op til {drop}
@@ -144,8 +145,8 @@ export function CompromiseSettings({
             </div>
           </div>
 
-          <p className="text-[11px] leading-snug text-ink-muted">
-            Kriterier markeret som <strong className="font-medium text-ink-secondary">Skal have</strong> fraviges aldrig.
+          <p className="text-xs leading-snug text-[#54645D]">
+            Kriterier markeret som <strong className="font-semibold text-ink">Skal have</strong> fraviges aldrig.
           </p>
         </div>
       )}

@@ -5,11 +5,11 @@ import {
   Scale,
   Share2,
   SlidersHorizontal,
-  Sparkles,
 } from 'lucide-react';
 import '../../styles/showroom.css';
 import { getAppTitle } from '../../config/appConfig';
 import type { MarketMode } from '../../types/criteria';
+import { BurnoutLogo } from '../visuals/BurnoutLogo';
 import { HeroBackdrop } from '../visuals/HeroBackdrop';
 
 export interface HeaderHeroProps {
@@ -42,13 +42,13 @@ export interface HeaderHeroProps {
 }
 
 const MARKET_MODES: { id: MarketMode; labelDa: string; shortLabelDa: string }[] = [
-  { id: 'new', labelDa: 'Ny bil', shortLabelDa: 'Ny' },
+  { id: 'new', labelDa: 'Ny bil', shortLabelDa: 'Ny bil' },
   { id: 'used', labelDa: 'Let brugt (1–3 år)', shortLabelDa: 'Brugt 1–3 år' },
   { id: 'both', labelDa: 'Begge', shortLabelDa: 'Begge' },
 ];
 
 const DEFAULT_SUBTITLE_DA =
-  'En afdækkende søgning — ikke bare et filter. Vælg dine ønsker og se også biler der opfylder 4 af 5 krav, men er titusindvis af kroner billigere.';
+  'Afdækkende bilsøgning — ikke bare et filter. Vælg dine ønsker og se også billigere biler med f.eks. 4 af 5 opfyldte krav.';
 
 async function copyTextToClipboard(text: string): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -155,50 +155,77 @@ export function HeaderHero({
 
   return (
     <>
-      {/* Scandinavian Automotive Showroom Hero */}
+      {/* Awwwards V2 Carbon/Obsidian Showroom Hero */}
       <header className="relative">
-        <HeroBackdrop variant="showroom" className="border-b border-border-subtle pt-safe">
-          <div className="mx-auto max-w-[1320px] px-4 py-6 sm:px-6 sm:py-8">
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-              {/* Brand identity & editorial subtitle */}
+        <HeroBackdrop
+          variant="showroom"
+          theme="obsidian"
+          className="border-b border-white/10 pt-safe"
+        >
+          <div className="mx-auto max-w-[1320px] px-4 py-4 sm:px-6 sm:py-6 lg:py-7">
+            {/* Compact single-line top status + mobile share action */}
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div
+                className="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1 text-xs font-medium text-slate-200 backdrop-blur-sm"
+                aria-live="polite"
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.75)]" />
+                <span className="truncate tabular-nums">
+                  {totalCatalogCount} danske biler
+                  <span className="hidden text-slate-400 sm:inline"> · </span>
+                  <span className="hidden text-slate-300 sm:inline">
+                    Afdækkende søgning i DKK
+                  </span>
+                </span>
+              </div>
+
+              {/* Compact share action on mobile so it doesn't eat a full row below */}
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Del søgning"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#FF5A1F]/50 bg-[#FF5A1F]/18 px-3 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#FF5A1F]/30 sm:hidden"
+              >
+                {copiedToast ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[#34D399]" strokeWidth={2.25} />
+                    <span className="text-[#A7F3D0]">Kopieret!</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-3.5 w-3.5 text-[#FF854F]" strokeWidth={2} />
+                    <span>Del</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              {/* Brand BurnoutLogo + expressive display title + concise subtitle */}
               <div className="max-w-2xl">
-                <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-spruce-200/80 bg-spruce-50/90 px-2.5 py-0.5 text-[11px] font-semibold tracking-[0.01em] text-spruce-800">
-                    <Sparkles className="h-3 w-3 text-spruce-700" strokeWidth={2} />
-                    <span>Afdækkende dansk bilsøgning</span>
+                <div className="group flex items-center gap-3 sm:gap-3.5">
+                  <span className="inline-flex shrink-0 sm:hidden">
+                    <BurnoutLogo variant="mark" size="md" animated />
                   </span>
-
-                  <span
-                    className="tabular-nums inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface/90 px-2.5 py-0.5 text-[11px] font-medium text-ink-secondary"
-                    aria-live="polite"
-                  >
-                    <span className="h-1.5 w-1.5 rounded-full bg-spruce-600" />
-                    <span>{totalCatalogCount} danske bilvarianter</span>
+                  <span className="hidden shrink-0 sm:inline-flex">
+                    <BurnoutLogo variant="mark" size="lg" animated />
                   </span>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <img
-                    src="/favicon.svg"
-                    alt=""
-                    className="h-9 w-9 shrink-0 rounded-[11px] border border-border-subtle/70 shadow-xs sm:h-10 sm:w-10"
-                  />
-                  <h1 className="text-[1.5rem] font-semibold leading-tight tracking-[-0.025em] text-ink sm:text-[1.875rem]">
+                  <h1 className="text-[1.45rem] font-bold leading-[1.12] tracking-[-0.03em] text-white sm:text-[2rem] lg:text-[2.125rem]">
                     {resolvedTitle}
                   </h1>
                 </div>
 
-                <p className="mt-2.5 max-w-[62ch] text-sm leading-relaxed text-ink-secondary sm:text-[15px]">
+                <p className="mt-2 max-w-[60ch] text-[13px] leading-relaxed text-slate-300 sm:mt-2.5 sm:text-[15px]">
                   {subtitle}
                 </p>
               </div>
 
-              {/* Market Mode segmented control & Del søgning */}
-              <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+              {/* Right controls: Dark-glass Market Mode segmented control & Del søgning */}
+              <div className="flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center lg:justify-end">
                 <div
                   role="group"
                   aria-label="Vælg ny bil, let brugt eller begge"
-                  className="inline-flex rounded-[12px] border border-border-strong/80 bg-surface/95 p-1 shadow-2xs"
+                  className="inline-flex rounded-[12px] border border-white/15 bg-white/[0.07] p-1 backdrop-blur-md"
                 >
                   {MARKET_MODES.map((mode) => {
                     const active = marketMode === mode.id;
@@ -210,8 +237,8 @@ export function HeaderHero({
                         onClick={() => onMarketModeChange(mode.id)}
                         className={`min-h-[38px] flex-1 whitespace-nowrap rounded-[9px] px-3 text-xs font-semibold transition-colors duration-150 sm:flex-initial sm:px-3.5 sm:text-[13px] ${
                           active
-                            ? 'bg-spruce-700 text-white shadow-xs'
-                            : 'bg-transparent text-ink-secondary hover:bg-surface-subtle hover:text-ink'
+                            ? 'bg-white text-[#0B0F14] shadow-sm'
+                            : 'bg-transparent text-slate-200 hover:bg-white/[0.08] hover:text-white'
                         }`}
                       >
                         <span className="sm:hidden">{mode.shortLabelDa}</span>
@@ -221,87 +248,82 @@ export function HeaderHero({
                   })}
                 </div>
 
-                <div className="relative flex items-center">
-                  <button
-                    type="button"
-                    onClick={handleShare}
-                    className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[12px] border border-border-strong/80 bg-surface/95 px-4 text-[13px] font-semibold text-ink shadow-2xs transition-colors hover:border-spruce-600/60 hover:bg-spruce-50/60 hover:text-spruce-800 sm:w-auto"
-                  >
-                    {copiedToast ? (
-                      <>
-                        <Check className="h-4 w-4 text-met-ink" strokeWidth={2.25} />
-                        <span className="text-met-ink">Link kopieret!</span>
-                      </>
-                    ) : (
-                      <>
-                        <Share2 className="h-4 w-4 text-spruce-700" strokeWidth={1.85} />
-                        <span>Del søgning</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  className="hidden min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-[12px] border border-[#FF5A1F]/55 bg-[#FF5A1F]/18 px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:border-[#FF5A1F] hover:bg-[#FF5A1F]/30 sm:inline-flex"
+                >
+                  {copiedToast ? (
+                    <>
+                      <Check className="h-4 w-4 text-[#34D399]" strokeWidth={2.25} />
+                      <span className="text-[#A7F3D0]">Link kopieret!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="h-4 w-4 text-[#FF854F]" strokeWidth={1.9} />
+                      <span>Del søgning</span>
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>
         </HeroBackdrop>
 
-        {/* Sentinel observed to compact/enrich the sticky sub-header on scroll */}
-        <div ref={heroSentinelRef} className="pointer-events-none h-px w-full" aria-hidden="true" />
+        {/* Sentinel observed to enrich the sticky sub-header on scroll */}
+        <div
+          ref={heroSentinelRef}
+          className="pointer-events-none h-px w-full"
+          aria-hidden="true"
+        />
       </header>
 
-      {/* Sticky Compact Sub-Header */}
-      <div className="sticky top-0 z-30 border-b border-border-subtle showroom-glass">
+      {/* Obsidian Frosted-Glass Sticky Compact Sub-Header */}
+      <div className="sticky top-0 z-30 border-b border-white/10 text-white showroom-glass">
         <div className="mx-auto flex min-h-[52px] max-w-[1320px] items-center justify-between gap-2 px-4 py-2 sm:px-6">
-          {/* Left: Compact brand on scroll + active criteria & match count */}
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {/* Left: Compact BurnoutLogo on scroll + Criteria status + Live Match Count */}
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             {isScrolledPastHero && (
-              <div className="hidden items-center gap-2 border-r border-border-subtle pr-3 md:flex">
-                <img
-                  src="/favicon.svg"
-                  alt=""
-                  className="h-6 w-6 shrink-0 rounded-md"
-                />
-                <span className="truncate text-sm font-semibold tracking-[-0.015em] text-ink">
+              <div className="hidden items-center gap-2 border-r border-white/15 pr-3 md:flex">
+                <BurnoutLogo variant="badge" size="sm" animated={false} />
+                <span className="truncate text-sm font-bold tracking-[-0.02em] text-white">
                   {resolvedTitle}
                 </span>
               </div>
             )}
 
-            {/* Criteria count badge (clickable on mobile to open drawer) */}
-            {onOpenMobileCriteria ? (
+            {/* Mobile: real clickable button (min-h 36px) to open criteria drawer */}
+            {onOpenMobileCriteria && (
               <button
                 type="button"
                 onClick={onOpenMobileCriteria}
-                className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary transition-colors hover:border-border-strong hover:text-ink lg:pointer-events-none"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold text-white transition-colors duration-150 hover:bg-white/[0.15] lg:hidden"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-spruce-700" strokeWidth={1.85} />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#FF854F]" strokeWidth={2} />
                 <span className="tabular-nums">
-                  {activeCriteriaCount > 0
-                    ? `${activeCriteriaCount} krav`
-                    : 'Alle biler'}
+                  {activeCriteriaCount > 0 ? `${activeCriteriaCount} krav` : 'Vælg krav'}
                 </span>
-                {mustHaveCount > 0 && (
-                  <span className="hidden text-ink-muted sm:inline">
-                    ({mustHaveCount} skal have)
-                  </span>
-                )}
               </button>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary">
-                <SlidersHorizontal className="h-3.5 w-3.5 text-spruce-700" strokeWidth={1.85} />
-                <span className="tabular-nums">
-                  {activeCriteriaCount > 0 ? `${activeCriteriaCount} krav valgt` : 'Ingen krav valgt'}
-                </span>
-                {mustHaveCount > 0 && (
-                  <span className="hidden text-ink-muted sm:inline">
-                    · {mustHaveCount} skal have
-                  </span>
-                )}
-              </span>
             )}
 
-            <span className="tabular-nums truncate text-xs font-medium text-ink-secondary sm:text-[13px]">
-              <strong className="font-semibold text-ink">{matchedCount}</strong>{' '}
+            {/* Desktop: crisp frameless metadata (no false button affordance) */}
+            <div className="hidden items-center gap-2 text-xs text-slate-300 lg:flex">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#10B981]" strokeWidth={2} />
+              <span className="tabular-nums font-medium text-slate-200">
+                {activeCriteriaCount > 0
+                  ? `${activeCriteriaCount} valgte krav`
+                  : 'Ingen krav valgt'}
+              </span>
+              {mustHaveCount > 0 && (
+                <span className="text-slate-400">({mustHaveCount} skal have)</span>
+              )}
+              <span className="text-white/20" aria-hidden="true">
+                |
+              </span>
+            </div>
+
+            <span className="tabular-nums truncate text-xs font-medium text-slate-300 sm:text-[13px]">
+              <strong className="font-bold text-white">{matchedCount}</strong>{' '}
               <span>{matchedCount === 1 ? 'bil matcher' : 'biler matcher'}</span>
             </span>
           </div>
@@ -314,10 +336,10 @@ export function HeaderHero({
               onClick={onToggleFavoritesOnly}
               aria-pressed={showFavoritesOnly}
               title={showFavoritesOnly ? 'Vis alle biler igen' : 'Vis kun gemte favoritter'}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150 ${
                 showFavoritesOnly
-                  ? 'border-spruce-700 bg-spruce-700 text-white'
-                  : 'border-border-subtle bg-surface text-ink-secondary hover:border-border-strong hover:text-ink'
+                  ? 'border-[#FF5A1F] bg-[#FF5A1F] text-white'
+                  : 'border-white/15 bg-white/[0.07] text-slate-200 hover:bg-white/[0.14] hover:text-white'
               }`}
             >
               <Heart
@@ -325,8 +347,8 @@ export function HeaderHero({
                   showFavoritesOnly
                     ? 'fill-current text-white'
                     : favoritesCount > 0
-                      ? 'fill-spruce-700/20 text-spruce-700'
-                      : 'text-ink-muted'
+                      ? 'fill-[#FF5A1F]/40 text-[#FF854F]'
+                      : 'text-slate-300'
                 }`}
                 strokeWidth={1.9}
               />
@@ -336,7 +358,7 @@ export function HeaderHero({
                   className={`tabular-nums rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
                     showFavoritesOnly
                       ? 'bg-white/20 text-white'
-                      : 'bg-surface-subtle text-ink'
+                      : 'bg-white/15 text-white'
                   }`}
                 >
                   {favoritesCount}
@@ -354,10 +376,10 @@ export function HeaderHero({
                   ? 'Vælg 2–3 biler for at sammenligne side om side'
                   : `Sammenlign ${compareCount} valgte biler`
               }
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-150 ${
                 compareCount > 0
-                  ? 'border-spruce-700 bg-spruce-50 text-spruce-800 hover:bg-spruce-100'
-                  : 'cursor-not-allowed border-border-subtle bg-surface-subtle/60 text-ink-muted'
+                  ? 'border-[#10B981]/55 bg-[#10B981]/18 text-[#A7F3D0] hover:bg-[#10B981]/28'
+                  : 'cursor-not-allowed border-white/10 bg-white/[0.04] text-slate-400'
               }`}
             >
               <Scale className="h-3.5 w-3.5" strokeWidth={1.9} />
@@ -365,8 +387,8 @@ export function HeaderHero({
               <span
                 className={`tabular-nums rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
                   compareCount > 0
-                    ? 'bg-spruce-700 text-white'
-                    : 'bg-surface text-ink-muted'
+                    ? 'bg-[#10B981] text-[#052E24]'
+                    : 'bg-white/10 text-slate-400'
                 }`}
               >
                 {compareCount}
@@ -380,16 +402,16 @@ export function HeaderHero({
                 onClick={handleShare}
                 aria-label="Del søgning"
                 title="Kopiér delbart link til denne søgning"
-                className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3 text-xs font-semibold text-ink-secondary transition-colors hover:border-border-strong hover:text-ink sm:inline-flex"
+                className="hidden min-h-[36px] items-center gap-1.5 rounded-full border border-[#FF5A1F]/45 bg-[#FF5A1F]/15 px-3 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#FF5A1F]/28 sm:inline-flex"
               >
                 {copiedToast ? (
                   <>
-                    <Check className="h-3.5 w-3.5 text-met-ink" strokeWidth={2.25} />
-                    <span className="text-met-ink">Kopieret!</span>
+                    <Check className="h-3.5 w-3.5 text-[#34D399]" strokeWidth={2.25} />
+                    <span className="text-[#A7F3D0]">Kopieret!</span>
                   </>
                 ) : (
                   <>
-                    <Share2 className="h-3.5 w-3.5 text-spruce-700" strokeWidth={1.85} />
+                    <Share2 className="h-3.5 w-3.5 text-[#FF854F]" strokeWidth={1.9} />
                     <span>Del</span>
                   </>
                 )}
@@ -404,9 +426,9 @@ export function HeaderHero({
         <div
           role="status"
           aria-live="polite"
-          className="showroom-toast pointer-events-none fixed right-4 top-16 z-50 flex items-center gap-2 rounded-full border border-spruce-200 bg-spruce-800 px-4 py-2 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(10,37,32,0.22)] sm:right-6"
+          className="showroom-toast pointer-events-none fixed right-4 top-16 z-50 flex items-center gap-2 rounded-full border border-[#10B981]/45 bg-[#0B0F14] px-4 py-2 text-xs font-semibold text-white shadow-[0_12px_30px_rgba(11,15,20,0.38)] sm:right-6"
         >
-          <Check className="h-3.5 w-3.5 text-spruce-200" strokeWidth={2.5} />
+          <Check className="h-3.5 w-3.5 text-[#10B981]" strokeWidth={2.5} />
           <span>Link kopieret! Klar til at dele</span>
         </div>
       )}

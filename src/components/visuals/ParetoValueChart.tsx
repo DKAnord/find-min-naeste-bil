@@ -2,6 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import type { CompromiseSuggestion, MatchResult } from '../../types/criteria';
 import './visuals.css';
 
+export type ParetoValueChartTheme = 'obsidian' | 'light';
+
 export interface ParetoValueChartProps {
   /** Ranked/filtered matches to visualize (typically passedMustHaves === true). */
   matches: MatchResult[];
@@ -17,6 +19,8 @@ export interface ParetoValueChartProps {
   maxPoints?: number;
   /** Optional Danish heading override. */
   title?: string;
+  /** Surface aesthetic: 'obsidian' (V2 Awwwards cockpit telemetry, default) or 'light'. */
+  theme?: ParetoValueChartTheme;
   className?: string;
 }
 
@@ -33,11 +37,12 @@ interface PlottedPoint {
   compromise?: CompromiseSuggestion;
 }
 
-const VIEW_W = 680;
-const VIEW_H = 274;
-const PAD = { top: 30, right: 24, bottom: 42, left: 54 };
+const VIEW_W = 580;
+const VIEW_H = 248;
+const PAD = { top: 30, right: 20, bottom: 42, left: 48 };
 const PLOT_W = VIEW_W - PAD.left - PAD.right;
 const PLOT_H = VIEW_H - PAD.top - PAD.bottom;
+const PLOT_INNER_Y_PAD = 16;
 
 function formatDkkFull(amount: number): string {
   return `${new Intl.NumberFormat('da-DK', {
@@ -68,10 +73,11 @@ function computeNicePriceTicks(minPrice: number, maxPrice: number): number[] {
 }
 
 /**
- * Interactive "Pris vs. Kriterier" Pareto Value Frontier chart.
+ * V2 Awwwards Interactive "Pris vs. Kriterier" Pareto Value Frontier chart.
  * Plots top matches by Effective Price (DKK) vs. Fulfilled Criteria (X/N),
- * draws the Pareto efficiency frontier, highlights the "Smart Kompromis"
- * savings sweet spot, and supports hover tooltips + click-to-jump-to-car.
+ * draws the electric-emerald Pareto efficiency frontier, highlights the glowing
+ * ember-orange "Smart Kompromis" savings sweet spot, and supports hover tooltips
+ * + click-to-jump-to-car with zero overlapping or clipped SVG labels.
  */
 export function ParetoValueChart({
   matches,
@@ -81,10 +87,12 @@ export function ParetoValueChart({
   compromiseMinSavingsPct = 10,
   maxPoints = 24,
   title = 'Pris vs. opfyldte kriterier',
+  theme = 'obsidian',
   className = '',
 }: ParetoValueChartProps) {
   const uid = useId().replace(/:/g, '');
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const isDark = theme === 'obsidian';
 
   const chartModel = useMemo(() => {
     const validMatches = matches.filter(
@@ -95,8 +103,6 @@ export function ParetoValueChart({
     const totalCriteria = validMatches[0]?.totalCount ?? 0;
     if (totalCriteria <= 0) return null;
 
-    // Guarantee base benchmark & compromise alternatives are always included in the plotted set.
-    // Key by plotKey so a same-car option-drop compromise gets its own point instead of overwriting baseMatch.
     interface PlotEntry {
       plotKey: string;
       match: MatchResult;
@@ -137,6 +143,28 @@ export function ParetoValueChart({
       }
     }
 
+    // Always include true global Pareto-optimal frontier cars across ALL matches
+    // (so cheaper 4/5 cars below PAGE_SIZE=24 are never omitted from the value frontier!)
+    const globalPriceSorted = [...validMatches].sort((a, b) => {
+      if (a.effectivePriceDkk !== b.effectivePriceDkk) {
+        return a.effectivePriceDkk - b.effectivePriceDkk;
+      }
+      return b.fulfilledCount - a.fulfilledCount;
+    });
+    let globalBestFulfilled = -1;
+    for (const m of globalPriceSorted) {
+      if (m.fulfilledCount > globalBestFulfilled) {
+        globalBestFulfilled = m.fulfilledCount;
+        if (!entries.has(m.car.id)) {
+          entries.set(m.car.id, {
+            plotKey: m.car.id,
+            match: m,
+            isBase: false,
+          });
+        }
+      }
+    }
+
     for (const m of validMatches) {
       if (entries.size >= maxPoints) break;
       if (!entries.has(m.car.id)) {
@@ -162,16 +190,24 @@ export function ParetoValueChart({
     const fulfilledValues = subset.map((e) => e.match.fulfilledCount);
     const maxFulfilled = Math.max(...fulfilledValues);
     const minFulfilledRaw = Math.min(...fulfilledValues);
-    const minY = Math.max(0, Math.min(minFulfilledRaw, maxFulfilled - 2));
-    const maxY = Math.max(totalCriteria, maxFulfilled);
+    // Skip empty bottom rows so charts with only 7/8 & 8/8 cars don't waste 50% vertical space
+    const minY =
+      minFulfilledRaw === maxFulfilled
+        ? Math.max(0, minFulfilledRaw - 1)
+        : minFulfilledRaw;
+    const maxY = maxFulfilled;
     const ySpan = Math.max(1, maxY - minY);
 
+    const usablePlotH = Math.max(40, PLOT_H - PLOT_INNER_Y_PAD * 2);
     const toX = (price: number) =>
       PAD.left + ((price - minPrice) / Math.max(1, maxPrice - minPrice)) * PLOT_W;
     const toY = (fulfilled: number) =>
-      PAD.top + PLOT_H - ((fulfilled - minY) / ySpan) * PLOT_H;
+      PAD.top +
+      PLOT_INNER_Y_PAD +
+      usablePlotH -
+      ((fulfilled - minY) / ySpan) * usablePlotH;
 
-    // Compute true Pareto frontier (non-dominated points sweeping cheapest -> priciest)
+    // True Pareto frontier (non-dominated points sweeping cheapest -> priciest)
     const sortedForPareto = [...subset].sort((a, b) => {
       if (a.match.effectivePriceDkk !== b.match.effectivePriceDkk) {
         return a.match.effectivePriceDkk - b.match.effectivePriceDkk;
@@ -224,7 +260,6 @@ export function ParetoValueChart({
       };
     });
 
-    // Sort draw order so compromise & top points render cleanly on top
     points.sort((a, b) => {
       const rank = (p: PlottedPoint) =>
         p.compromise ? 3 : p.isBase ? 4 : p.isPareto ? 2 : 1;
@@ -243,7 +278,6 @@ export function ParetoValueChart({
             .join(' ')
         : null;
 
-    // Compromise sweet-spot threshold band & connector arrow
     const basePoint = baseKey ? pointByKey.get(baseKey) : undefined;
     const altPoint = topAltKey ? pointByKey.get(topAltKey) : undefined;
 
@@ -255,7 +289,6 @@ export function ParetoValueChart({
         ? Math.max(PAD.left, Math.min(VIEW_W - PAD.right, toX(thresholdPrice)))
         : null;
 
-    // Y-axis ticks (integer criteria counts, capped to <= 6 clean ticks)
     const yTicks: number[] = [];
     const yStep = ySpan > 6 ? Math.ceil(ySpan / 5) : 1;
     for (let v = minY; v <= maxY; v += yStep) {
@@ -324,32 +357,56 @@ export function ParetoValueChart({
   return (
     <section
       aria-label={title}
-      className={`rounded-[16px] border border-border-subtle bg-surface p-4 shadow-[var(--shadow-card)] sm:p-5 ${className}`.trim()}
+      className={`rounded-[16px] border p-4 sm:p-5 ${
+        isDark
+          ? 'border-white/10 bg-[#0D1219] text-white shadow-[0_12px_36px_rgba(0,0,0,0.28)]'
+          : 'border-border-subtle bg-surface text-ink shadow-[var(--shadow-card)]'
+      } ${className}`.trim()}
     >
-      {/* Header & concise Scandinavian legend */}
+      {/* Header & concise telemetry legend */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
+          <h2
+            className={`text-[15px] font-semibold tracking-[-0.015em] ${
+              isDark ? 'text-white' : 'text-ink'
+            }`}
+          >
             {title}
           </h2>
-          <p className="text-xs text-ink-muted">
+          <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-ink-muted'}`}>
             Øverst til venstre giver flest opfyldte kriterier til laveste pris — klik på en bil for at hoppe til den.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-ink-secondary">
+        <div
+          className={`flex flex-wrap items-center gap-3 text-[11px] font-medium ${
+            isDark ? 'text-slate-300' : 'text-ink-secondary'
+          }`}
+        >
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-spruce-700" />
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                isDark ? 'bg-[#10B981]' : 'bg-spruce-700'
+              }`}
+            />
             Bedste match
           </span>
           {chartModel.topCompromise && (
-            <span className="inline-flex items-center gap-1.5 text-amber-ink">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#B4690E] ring-2 ring-amber-border" />
+            <span
+              className={`inline-flex items-center gap-1.5 ${
+                isDark ? 'text-[#FF854F]' : 'text-[#C2410C]'
+              }`}
+            >
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5A1F] ring-2 ring-[#F59E0B]/45" />
               Smart kompromis (-{compromiseMinSavingsPct} %)
             </span>
           )}
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-0.5 w-3.5 rounded-full bg-spruce-600/60" />
+            <span
+              className={`h-0.5 w-3.5 rounded-full ${
+                isDark ? 'bg-[#10B981]/80' : 'bg-spruce-600/65'
+              }`}
+            />
             Værdi-front
           </span>
         </div>
@@ -365,8 +422,16 @@ export function ParetoValueChart({
         >
           <defs>
             <linearGradient id={sweetZoneGradId} x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#FBF3E2" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#FBF3E2" stopOpacity="0.72" />
+              <stop
+                offset="0%"
+                stopColor={isDark ? '#FF5A1F' : '#FBF3E2'}
+                stopOpacity={isDark ? '0.06' : '0.2'}
+              />
+              <stop
+                offset="100%"
+                stopColor={isDark ? '#F59E0B' : '#FBF3E2'}
+                stopOpacity={isDark ? '0.22' : '0.78'}
+              />
             </linearGradient>
             <marker
               id={arrowMarkerId}
@@ -377,59 +442,62 @@ export function ParetoValueChart({
               markerHeight="5.5"
               orient="auto-start-reverse"
             >
-              <path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill="#9E5E0E" />
+              <path d="M 1 1.5 L 8.5 5 L 1 8.5 Z" fill={isDark ? '#FF7849' : '#C2410C'} />
             </marker>
           </defs>
 
-          {/* Subtle plot backdrop */}
+          {/* Plot canvas frame */}
           <rect
             x={PAD.left}
             y={PAD.top}
             width={PLOT_W}
             height={PLOT_H}
             rx={10}
-            fill="#F9FAF8"
-            stroke="#E6EBE5"
+            fill={isDark ? '#121923' : '#F9FAF8'}
+            stroke={isDark ? 'rgba(255,255,255,0.08)' : '#E6EBE5'}
             strokeWidth="1"
           />
 
           {/* Smart Kompromis (-10 %) sweet-spot price band */}
-          {chartModel.thresholdX !== null && chartModel.thresholdX > PAD.left + 8 && (() => {
-            const labelNearLeftEdge = chartModel.thresholdX - PAD.left < 190;
-            const labelX = labelNearLeftEdge ? PAD.left : chartModel.thresholdX - 4;
-            const labelAnchor = labelNearLeftEdge ? 'start' : 'end';
-            return (
-              <g>
-                <rect
-                  x={PAD.left + 1}
-                  y={PAD.top + 1}
-                  width={Math.max(0, chartModel.thresholdX - PAD.left - 1)}
-                  height={PLOT_H - 2}
-                  rx={9}
-                  fill={`url(#${sweetZoneGradId})`}
-                />
-                <line
-                  x1={chartModel.thresholdX}
-                  y1={PAD.top}
-                  x2={chartModel.thresholdX}
-                  y2={PAD.top + PLOT_H}
-                  stroke="#D9B26F"
-                  strokeWidth="1.25"
-                  strokeDasharray="4 4"
-                />
-                <text
-                  x={labelX}
-                  y={PAD.top - 9}
-                  textAnchor={labelAnchor}
-                  fill="#844D0B"
-                  fontSize="10"
-                  fontWeight="600"
-                >
-                  Smart kompromis (≥{compromiseMinSavingsPct} % billigere)
-                </text>
-              </g>
-            );
-          })()}
+          {chartModel.thresholdX !== null &&
+            chartModel.thresholdX > PAD.left + 8 &&
+            (() => {
+              const labelNearLeftEdge = chartModel.thresholdX - PAD.left < 190;
+              const labelX = labelNearLeftEdge ? PAD.left : chartModel.thresholdX - 4;
+              const labelAnchor = labelNearLeftEdge ? 'start' : 'end';
+              return (
+                <g>
+                  <rect
+                    x={PAD.left + 1}
+                    y={PAD.top + 1}
+                    width={Math.max(0, chartModel.thresholdX - PAD.left - 1)}
+                    height={PLOT_H - 2}
+                    rx={9}
+                    fill={`url(#${sweetZoneGradId})`}
+                  />
+                  <line
+                    x1={chartModel.thresholdX}
+                    y1={PAD.top}
+                    x2={chartModel.thresholdX}
+                    y2={PAD.top + PLOT_H}
+                    stroke={isDark ? '#F59E0B' : '#D9B26F'}
+                    strokeOpacity={isDark ? '0.65' : '1'}
+                    strokeWidth="1.25"
+                    strokeDasharray="4 4"
+                  />
+                  <text
+                    x={labelX}
+                    y={PAD.top - 9}
+                    textAnchor={labelAnchor}
+                    fill={isDark ? '#FBBF24' : '#9A3412'}
+                    fontSize="11"
+                    fontWeight="600"
+                  >
+                    Smart kompromis (≥{compromiseMinSavingsPct} % billigere)
+                  </text>
+                </g>
+              );
+            })()}
 
           {/* Horizontal criteria gridlines & Y-axis labels */}
           {chartModel.yTicks.map((tick) => {
@@ -441,17 +509,17 @@ export function ParetoValueChart({
                   y1={y}
                   x2={VIEW_W - PAD.right}
                   y2={y}
-                  stroke="#E2E7E1"
+                  stroke={isDark ? 'rgba(255,255,255,0.08)' : '#E2E7E1'}
                   strokeWidth="1"
                   strokeDasharray={tick === chartModel.totalCriteria ? undefined : '2 4'}
                 />
                 <text
-                  x={PAD.left - 10}
-                  y={y + 3.5}
+                  x={PAD.left - 8}
+                  y={y + 4}
                   textAnchor="end"
-                  fill="#62726B"
-                  fontSize="11"
-                  fontWeight="500"
+                  fill={isDark ? '#CBD5E1' : '#43524C'}
+                  fontSize="12"
+                  fontWeight="600"
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
                   {tick}/{chartModel.totalCriteria}
@@ -471,7 +539,7 @@ export function ParetoValueChart({
                   y1={PAD.top}
                   x2={x}
                   y2={PAD.top + PLOT_H}
-                  stroke="#E6EBE5"
+                  stroke={isDark ? 'rgba(255,255,255,0.06)' : '#E6EBE5'}
                   strokeWidth="1"
                   strokeDasharray="2 4"
                 />
@@ -479,8 +547,8 @@ export function ParetoValueChart({
                   x={x}
                   y={VIEW_H - 18}
                   textAnchor="middle"
-                  fill="#62726B"
-                  fontSize="10.5"
+                  fill={isDark ? '#CBD5E1' : '#43524C'}
+                  fontSize="11.5"
                   fontWeight="500"
                   style={{ fontVariantNumeric: 'tabular-nums' }}
                 >
@@ -490,26 +558,26 @@ export function ParetoValueChart({
             );
           })}
 
-          {/* Axis captions */}
+          {/* Axis caption */}
           <text
             x={PAD.left + PLOT_W / 2}
             y={VIEW_H - 3}
             textAnchor="middle"
-            fill="#43524C"
-            fontSize="10.5"
+            fill={isDark ? '#94A3B8' : '#62726B'}
+            fontSize="11"
             fontWeight="500"
           >
             Effektiv pris inkl. valgte tilvalg (DKK)
           </text>
 
-          {/* Subtle golden-value direction hint in top-left */}
+          {/* Golden-value direction hint placed cleanly ABOVE the plot frame (never collides with 8/8 dots) */}
           {!chartModel.thresholdX && (
             <text
-              x={PAD.left + 10}
-              y={PAD.top + 15}
-              fill="#1D5E53"
-              fillOpacity="0.72"
-              fontSize="10"
+              x={PAD.left}
+              y={PAD.top - 9}
+              textAnchor="start"
+              fill={isDark ? '#34D399' : '#0F766E'}
+              fontSize="11"
               fontWeight="600"
             >
               ↖ Mest for pengene
@@ -521,9 +589,9 @@ export function ParetoValueChart({
             <path
               d={chartModel.frontierPath}
               fill="none"
-              stroke="#14453D"
-              strokeOpacity="0.42"
-              strokeWidth="1.75"
+              stroke={isDark ? '#10B981' : '#14453D'}
+              strokeOpacity={isDark ? '0.68' : '0.45'}
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
@@ -535,8 +603,8 @@ export function ParetoValueChart({
               <path
                 d={connectorPath}
                 fill="none"
-                stroke="#9E5E0E"
-                strokeWidth="1.5"
+                stroke={isDark ? '#FF7849' : '#C2410C'}
+                strokeWidth="1.65"
                 strokeDasharray="4 3"
                 markerEnd={`url(#${arrowMarkerId})`}
               />
@@ -548,15 +616,15 @@ export function ParetoValueChart({
                     width="112"
                     height="19"
                     rx="9.5"
-                    fill="#FBF3E2"
-                    stroke="#E8CF9C"
+                    fill={isDark ? '#271710' : '#FFF7ED'}
+                    stroke={isDark ? '#FF5A1F' : '#FDBA74'}
                     strokeWidth="1"
                   />
                   <text
                     x="0"
                     y="3"
                     textAnchor="middle"
-                    fill="#844D0B"
+                    fill={isDark ? '#FDBA74' : '#C2410C'}
                     fontSize="10"
                     fontWeight="600"
                     style={{ fontVariantNumeric: 'tabular-nums' }}
@@ -575,21 +643,21 @@ export function ParetoValueChart({
             const isHovered = hoveredKey === point.plotKey;
             const isCompromise = Boolean(point.compromise);
 
-            let fill = '#7C8E87';
-            let stroke = '#FFFFFF';
+            let fill = isDark ? '#64748B' : '#7C8E87';
+            let stroke = isDark ? '#0D1219' : '#FFFFFF';
             let radius = 5.5;
 
             if (isCompromise) {
-              fill = '#B4690E';
-              stroke = '#FFFDF8';
-              radius = 7;
+              fill = '#FF5A1F';
+              stroke = isDark ? '#FFF7ED' : '#FFFFFF';
+              radius = 7.2;
             } else if (point.isBase || point.isTopMatch) {
-              fill = '#14453D';
-              stroke = '#FFFFFF';
-              radius = point.isBase ? 7.2 : 6.5;
+              fill = isDark ? '#10B981' : '#059669';
+              stroke = isDark ? '#0D1219' : '#FFFFFF';
+              radius = point.isBase ? 7.4 : 6.5;
             } else if (point.isPareto) {
-              fill = '#1D5E53';
-              stroke = '#FFFFFF';
+              fill = isDark ? '#14B8A6' : '#0F766E';
+              stroke = isDark ? '#0D1219' : '#FFFFFF';
               radius = 6;
             }
 
@@ -618,18 +686,18 @@ export function ParetoValueChart({
                   }
                 }}
               >
-                {/* Generous invisible hit area for effortless touch & pointer targeting */}
-                <circle cx={point.x} cy={point.y} r={14} fill="transparent" />
+                {/* Generous invisible hit area for effortless mobile touch & pointer targeting */}
+                <circle cx={point.x} cy={point.y} r={18} fill="transparent" />
 
-                {/* Subtle breathing halo on Smart Kompromis sweet-spot points */}
+                {/* Subtle breathing ember halo on Smart Kompromis sweet-spot points */}
                 {isCompromise && (
                   <circle
                     cx={point.x}
                     cy={point.y}
-                    r={radius + 4.5}
+                    r={radius + 4.8}
                     fill="none"
-                    stroke="#D99B38"
-                    strokeWidth="1.5"
+                    stroke="#F59E0B"
+                    strokeWidth="1.6"
                     className="pareto-sweet-halo"
                   />
                 )}
@@ -639,10 +707,10 @@ export function ParetoValueChart({
                   <circle
                     cx={point.x}
                     cy={point.y}
-                    r={radius + 3.5}
+                    r={radius + 3.6}
                     fill="none"
-                    stroke={isCompromise ? '#844D0B' : '#14453D'}
-                    strokeWidth="1.75"
+                    stroke={isCompromise ? '#FF7849' : isDark ? '#34D399' : '#059669'}
+                    strokeWidth="1.85"
                   />
                 )}
 
@@ -660,12 +728,16 @@ export function ParetoValueChart({
           })}
         </svg>
 
-        {/* Smart edge-aware floating tooltip */}
+        {/* Smart edge-aware floating glassmorphic tooltip */}
         {activePoint && (
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute z-20 w-60 rounded-[12px] border border-border-strong bg-surface/95 p-3 shadow-[0_8px_24px_rgba(20,27,25,0.12)] backdrop-blur-sm transition-opacity duration-150"
+            className={`pointer-events-none absolute z-20 w-60 rounded-[12px] border p-3 backdrop-blur-md transition-opacity duration-150 ${
+              isDark
+                ? 'border-white/15 bg-[#121923]/95 text-white shadow-[0_14px_34px_rgba(0,0,0,0.48)]'
+                : 'border-border-strong bg-surface/95 text-ink shadow-[0_8px_24px_rgba(20,27,25,0.12)]'
+            }`}
             style={{
               left: `${Math.min(72, Math.max(2, activePoint.xPct > 56 ? activePoint.xPct - 36 : activePoint.xPct + 2.5))}%`,
               top: `${Math.min(68, Math.max(4, activePoint.yPct < 34 ? activePoint.yPct + 8 : activePoint.yPct - 32))}%`,
@@ -673,36 +745,56 @@ export function ParetoValueChart({
           >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-ink">
+                <p className={`truncate text-[13px] font-semibold ${isDark ? 'text-white' : 'text-ink'}`}>
                   {activePoint.match.car.brand} {activePoint.match.car.model}
                 </p>
-                <p className="truncate text-[11.5px] text-ink-secondary">
+                <p className={`truncate text-[11.5px] ${isDark ? 'text-slate-400' : 'text-ink-secondary'}`}>
                   {activePoint.match.car.trim} ({activePoint.match.car.year})
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-spruce-50 px-2 py-0.5 text-[11px] font-semibold text-spruce-700 tabular-nums">
+              <span
+                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                  isDark
+                    ? 'bg-[#10B981]/20 text-[#34D399]'
+                    : 'bg-spruce-50 text-spruce-700'
+                }`}
+              >
                 {activePoint.match.fulfilledCount}/{activePoint.match.totalCount}
               </span>
             </div>
 
-            <div className="mt-2 flex items-baseline justify-between border-t border-border-subtle pt-1.5 tabular-nums">
-              <span className="text-[13px] font-semibold text-ink">
+            <div
+              className={`mt-2 flex items-baseline justify-between border-t pt-1.5 tabular-nums ${
+                isDark ? 'border-white/10' : 'border-border-subtle'
+              }`}
+            >
+              <span className={`text-[13px] font-semibold ${isDark ? 'text-white' : 'text-ink'}`}>
                 {formatDkkFull(activePoint.match.effectivePriceDkk)}
               </span>
-              <span className="text-[11px] text-ink-muted">
+              <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-ink-muted'}`}>
                 {activePoint.match.priceBasis === 'used' ? 'Brugt 1–3 år' : 'Nypris'}
               </span>
             </div>
 
             {activePoint.compromise && (
-              <p className="mt-1.5 rounded-md bg-amber-bg px-2 py-1 text-[11px] font-medium leading-snug text-amber-ink">
+              <p
+                className={`mt-1.5 rounded-md px-2 py-1 text-[11px] font-medium leading-snug ${
+                  isDark
+                    ? 'bg-[#FF5A1F]/20 text-[#FDBA74]'
+                    : 'bg-[#FFF7ED] text-[#C2410C]'
+                }`}
+              >
                 Spar {formatDkkFull(activePoint.compromise.savingsDkk)} (-
                 {Math.round(activePoint.compromise.savingsPct)} %)
               </p>
             )}
 
             {onSelectCar && (
-              <p className="mt-1.5 text-[11px] font-medium text-spruce-700">
+              <p
+                className={`mt-1.5 text-[11px] font-medium ${
+                  isDark ? 'text-[#34D399]' : 'text-spruce-700'
+                }`}
+              >
                 Klik for at gå til bilen →
               </p>
             )}

@@ -48,6 +48,38 @@ export function formatNumberDa(value: number, maxFractionDigits = 1): string {
   }).format(value);
 }
 
+/**
+ * Formats a Danish criterion short label for inline lowercase sentence usage
+ * WITHOUT mangling acronyms or proper nouns (WLTP, HUD, V2L, ISOFIX, DC, AC,
+ * AWD, LED, Euro NCAP, Apple CarPlay, Android Auto, 360°).
+ */
+export function formatCriterionInlineDa(label: string): string {
+  const trimmed = label.trim();
+  if (!trimmed) return '';
+  if (
+    /^[A-ZÆØÅ]{2,}/.test(trimmed) ||
+    /^(Euro|Apple|Android|Matrix|Head-up|Trådløs CarPlay|360°|0–100)/i.test(trimmed)
+  ) {
+    // Preserve leading acronyms/proper nouns; lowercase only generic leading Danish words
+    if (/^(Trådløs CarPlay|Matrix LED|Head-up display)/i.test(trimmed)) {
+      return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+    }
+    return trimmed;
+  }
+  return trimmed.charAt(0).toLowerCase() + trimmed.slice(1);
+}
+
+const BILBASEN_BRAND_NAMES: Record<string, string> = {
+  volkswagen: 'VW',
+  vw: 'VW',
+  skoda: 'Skoda',
+  škoda: 'Skoda',
+  citroen: 'Citroen',
+  citroën: 'Citroen',
+  'mg motor': 'MG',
+  'mercedes-benz': 'Mercedes',
+};
+
 const BILTORVET_BRAND_SLUGS: Record<string, string> = {
   volkswagen: 'vw',
   vw: 'vw',
@@ -58,18 +90,62 @@ const BILTORVET_BRAND_SLUGS: Record<string, string> = {
   citroen: 'citroen',
   citroën: 'citroen',
   'mg motor': 'mg',
+  mg: 'mg',
 };
 
-function slugifySegment(raw: string): string {
+function stripDiacriticsPreserveAscii(raw: string): string {
   return raw
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/æ/g, 'ae')
-    .replace(/ø/g, 'oe')
-    .replace(/å/g, 'aa')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/æ/gi, 'ae')
+    .replace(/ø/gi, 'oe')
+    .replace(/å/gi, 'aa');
+}
+
+function slugifySegment(raw: string, preserveDots = false): string {
+  const cleaned = stripDiacriticsPreserveAscii(raw).toLowerCase();
+  const pattern = preserveDots ? /[^a-z0-9.]+/g : /[^a-z0-9]+/g;
+  return cleaned.replace(pattern, '-').replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Strips Danish/marketing body & powertrain suffixes that break Bilbasen free-text
+ * or Biltorvet canonical model slugs (e.g. "Octavia Combi" -> "Octavia",
+ * "Focus Stationcar" -> "Focus", "Explorer EV" -> "Explorer", "5 E-Tech" -> "5").
+ */
+function cleanBaseModelName(brand: string, model: string, trim: string): string {
+  const normalizedBrand = stripDiacriticsPreserveAscii(brand).trim().toLowerCase();
+  const rawModel = stripDiacriticsPreserveAscii(model).trim();
+
+  // Specific Danish portal indexing conventions (verified in docs/audit/04-datakvalitet.md)
+  if (normalizedBrand === 'mg' && /^4(\s+electric)?$/i.test(rawModel)) {
+    return 'MG4';
+  }
+  if (normalizedBrand === 'bmw' && /^3-serie/i.test(rawModel)) {
+    const phevMatch = trim.match(/\b(3\d{2}[de]?)\b/i);
+    if (phevMatch?.[1]) {
+      return phevMatch[1].toLowerCase();
+    }
+    return '3-serie';
+  }
+
+  const stripped = rawModel
+    .replace(/\bTouring\s+Sports\b/gi, '')
+    .replace(/\bStationcar\b/gi, '')
+    .replace(/\bTouring\b/gi, '')
+    .replace(/\bTourer\b/gi, '')
+    .replace(/\bCombi\b/gi, '')
+    .replace(/\bVariant\b/gi, '')
+    .replace(/\bAvant\b/gi, '')
+    .replace(/\bSW\b/g, '')
+    .replace(/\bE-Tech\b/gi, '')
+    .replace(/\bElectric\b/gi, '')
+    .replace(/\bEV\b/g, '')
+    .replace(/\bStepway\b/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return stripped || rawModel;
 }
 
 const FUEL_HINT_DA: Partial<Record<FuelType, string>> = {
@@ -81,14 +157,25 @@ const FUEL_HINT_DA: Partial<Record<FuelType, string>> = {
 
 /**
  * Builds a clean Bilbasen search URL for real Danish listings (no scraping).
+ * Normalizes VW/Skoda/Citroen & removes non-indexed suffixes per Danish portal rules.
  */
 export function buildBilbasenUrl(
   car: CarTrim,
   marketMode: MarketMode = 'both',
 ): string {
-  const query =
-    car.searchQueryOverrides?.bilbasen?.trim() ||
-    `${car.brand} ${car.model}`.trim();
+  let query = car.searchQueryOverrides?.bilbasen?.trim();
+
+  if (!query) {
+    const brandKey = car.brand.trim().toLowerCase();
+    const bilbasenBrand =
+      BILBASEN_BRAND_NAMES[brandKey] ?? stripDiacriticsPreserveAscii(car.brand).trim();
+    const baseModel = cleanBaseModelName(car.brand, car.model, car.trim);
+
+    // Avoid "MG MG4" duplication
+    query = baseModel.toLowerCase().startsWith(bilbasenBrand.toLowerCase())
+      ? baseModel
+      : `${bilbasenBrand} ${baseModel}`.trim();
+  }
 
   const params = new URLSearchParams({
     includeengroscvr: 'false',
@@ -96,8 +183,7 @@ export function buildBilbasenUrl(
   });
 
   if (marketMode === 'new') {
-    const minNewYear = Math.max(car.year - 1, 2024);
-    params.set('yearfrom', String(minNewYear));
+    params.set('yearfrom', String(Math.max(car.year, 2025)));
   } else if (marketMode === 'used') {
     params.set('yearfrom', String(Math.max(car.year - 3, 2021)));
   }
@@ -106,11 +192,12 @@ export function buildBilbasenUrl(
 }
 
 /**
- * Builds a clean Biltorvet brand/model URL for real Danish dealer listings.
+ * Builds a clean Biltorvet canonical brand/model URL for real Danish dealer listings.
+ * Preserves VW ID.3/ID.4/ID.7 dots, strips body/EV suffixes, and omits unverified query flags.
  */
 export function buildBiltorvetUrl(
   car: CarTrim,
-  marketMode: MarketMode = 'both',
+  _marketMode: MarketMode = 'both',
 ): string {
   if (car.searchQueryOverrides?.biltorvet?.trim()) {
     const override = car.searchQueryOverrides.biltorvet.trim();
@@ -126,13 +213,24 @@ export function buildBiltorvetUrl(
   const brandKey = car.brand.trim().toLowerCase();
   const brandSlug =
     BILTORVET_BRAND_SLUGS[brandKey] ?? slugifySegment(car.brand);
-  const modelSlug = slugifySegment(car.model);
 
-  const base = `https://www.biltorvet.dk/${brandSlug}/${modelSlug}`;
-  if (marketMode === 'new') {
-    return `${base}?ny=true`;
+  const baseModel = cleanBaseModelName(car.brand, car.model, car.trim);
+
+  // Biltorvet preserves dots on VW ID.3 / ID.4 / ID.7 and uses id.-buzz
+  let modelSlug: string;
+  if (brandSlug === 'vw' && /^id\.\s*buzz/i.test(baseModel)) {
+    modelSlug = 'id.-buzz';
+  } else if (brandSlug === 'vw' && /^id\.\s*\d/i.test(baseModel)) {
+    modelSlug = slugifySegment(baseModel, true).replace(/\.+/g, '.');
+  } else if (brandSlug === 'mg' && /^mg4$/i.test(baseModel)) {
+    modelSlug = 'mg4';
+  } else if (brandSlug === 'citroen' && /^e-?c3$/i.test(baseModel)) {
+    modelSlug = 'e-c3';
+  } else {
+    modelSlug = slugifySegment(baseModel, false);
   }
-  return base;
+
+  return `https://www.biltorvet.dk/${brandSlug}/${modelSlug}`;
 }
 
 /**

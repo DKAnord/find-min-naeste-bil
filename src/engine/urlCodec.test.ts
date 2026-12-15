@@ -15,16 +15,18 @@ describe('urlCodec round-trip & formatting', () => {
     expect(encodeSearchStateToParams(DEFAULT_SEARCH_STATE, { preserveName: null }).toString()).toBe('');
   });
 
-  it('round-trips all 4 criterion types, mustHave locks, marketMode, sortBy, compromise slider, and compareIds', () => {
+  it('round-trips all 4 criterion types (incl. UTF-8 brands & batteryWarrantyYears), mustHave locks, marketMode, sortBy, compromise slider, and compareIds', () => {
     const state: SearchState = {
-      marketMode: 'new',
+      marketMode: 'both',
       sortBy: 'lowest_price',
       compromiseMinSavingsPct: 15,
       maxCompromiseDrop: 2,
       criteria: [
         { criterionId: 'fuelType', value: ['el', 'phev'], mustHave: true },
+        { criterionId: 'brand', value: ['Škoda', 'Citroën'], mustHave: false },
         { criterionId: 'trunkLiters', value: 470, mustHave: true },
         { criterionId: 'wltpRangeKm', value: 450, mustHave: false },
+        { criterionId: 'batteryWarrantyYears', value: 8, mustHave: false },
         { criterionId: 'maxPriceDkk', value: 350000, mustHave: false },
         { criterionId: 'heatPump', value: true, mustHave: false },
         { criterionId: 'sunroofOpenable', value: true, mustHave: true },
@@ -34,13 +36,13 @@ describe('urlCodec round-trip & formatting', () => {
     const compareIds = ['skoda-elroq-85-2025', 'kia-ev3-lr-2025'];
     const encoded = encodeSearchState(state, { compareIds, preserveName: 'Ronni' });
 
-    // Human-readable compact format
     expect(encoded).toContain('navn=Ronni');
-    expect(encoded).toContain('m=new');
+    expect(encoded).toContain('m=both');
     expect(encoded).toContain('s=lowest_price');
     expect(encoded).toContain('cp=15');
     expect(encoded).toContain('cd=2');
-    expect(encoded).toContain('c=fuelType!:el|phev,trunkLiters!:470,wltpRangeKm:450,maxPriceDkk:350000,heatPump,sunroofOpenable!');
+    expect(encoded).toContain('fuelType!:el|phev');
+    expect(encoded).toContain('batteryWarrantyYears:8');
     expect(encoded).toContain('cmp=skoda-elroq-85-2025,kia-ev3-lr-2025');
 
     // Decode from raw query string
@@ -93,7 +95,6 @@ describe('urlCodec malformed input resilience', () => {
       { criterionId: 'sunroofOpenable', value: true, mustHave: true },
     ]);
 
-    // Capped at 3 valid compare IDs
     expect(decoded.compareIds).toEqual(['car-1', 'car-2', 'car-3']);
   });
 

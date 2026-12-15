@@ -1,11 +1,11 @@
 # Danske Elbil-data — Kilder & Verifikationsnoter (`src/data/cars/ev.ts`)
 
-Verificeret for dansk marked 2025/2026 (`dataVerifiedDate: 2026-03-15`). Alle nypriser er vejledende danske udsalgs-/kampagnepriser i DKK inkl. dansk registreringsafgift og levering.
+Verificeret for dansk marked 2025/2026 (`dataVerifiedDate: 2026-12-15`). Alle nypriser er vejledende danske udsalgs-/kampagnepriser i DKK inkl. dansk registreringsafgift og levering.
 
-## Dækning (63 elbil-varianter på tværs af 22 mærker)
-- **Prisspænd (ny):** 145.990 kr. (Dacia Spring Extreme 65) → 549.999 kr. (Kia EV9 AWD Upgrade 7-sæders)
-- **Prisspænd (brugt 1–3 år):** 109.000 kr. → 455.000 kr. (46 varianter med realistisk 1–3 års dansk brugtpris; `null` på helt nye 2025/2026-modeller uden væsentligt 1–3 års brugtmarked endnu, fx Skoda Elroq, Kia EV3, Renault 5, Peugeot E-5008, Cupra Tavascan, Ford Capri, BYD Sealion 7, Polestar 4, MINI Aceman)
-- **Karrosserityper:** Bybil (5), Hatchback (9), Stationcar (2), SUV (39), Sedan (6), MPV (2)
+## Dækning (69 elbil-varianter på tværs af 22 mærker)
+- **Prisspænd (ny):** 145.990 kr. (Dacia Spring Extreme 65) → 564.990 kr. (Audi A6 e-tron Avant Performance)
+- **Prisspænd (brugt 1–3 år):** 109.000 kr. → 465.000 kr. (48 varianter med realistisk 1–3 års dansk brugtpris; `null` på helt nye 2025/2026-modeller uden væsentligt 1–3 års brugtmarked endnu, fx Škoda Elroq, Kia EV3, Renault 5, Peugeot E-5008, Cupra Tavascan, Ford Capri, BYD Sealion 7, Polestar 4, MINI Aceman, Mercedes CLA EQ, Toyota Urban Cruiser, Audi Q6/A6 e-tron)
+- **Karrosserityper:** Bybil (5), Hatchback (9), Stationcar (5: VW ID.7 Tourer x2, Peugeot E-308 SW, BMW i5 Touring, Audi A6 e-tron Avant), SUV (41), Sedan (7), MPV (2)
 - **7-sæders elbiler:** VW ID. Buzz Lang Pro, Kia EV9 AWD Upgrade, Peugeot E-5008 GT, Mercedes-Benz EQB 250+ (7 sæder)
 - **Multi-trim dybde til Pareto-kompromismotoren:** Skoda Elroq (50/60/85), Skoda Enyaq (60/85/85x), VW ID.3 (Pro/Style+), VW ID.4 (Pure+/Pro Style+/GTX), VW ID.7 Tourer (Pro+/Style S+), VW ID. Buzz (5/7 sæder), Tesla Model 3 (RWD/LR AWD), Tesla Model Y (RWD/LR AWD), Kia EV3 (Access/Prestige/GT-Line), Volvo EX30 (ER Plus/Twin Ultra), Renault Scenic E-Tech (60/87 kWh), MG4 (Standard/Luxury/XPOWER).
 
@@ -17,10 +17,10 @@ Verificeret for dansk marked 2025/2026 (`dataVerifiedDate: 2026-03-15`). Alle ny
 2. **Danske fabriksgarantier 2025/2026:**
    - **7 år:** Kia (7 år/150.000 km), MG (7 år/150.000 km), XPeng (7 år/160.000 km).
    - **6 år:** BYD (6 år/150.000 km).
-   - **5 år:** VW, Škoda, Audi, Cupra (Semler Gruppen indførte 5 år/150.000 km fra dec. 2024), Renault (5 år/150.000 km på fabriksnye elbiler fra maj 2025), Hyundai (5 år uden km-begrænsning), Volvo (5 år/200.000 km), Peugeot & Citroën (5 år i DK fra 2025), Ford (5 år på elbiler), Mercedes-Benz (5 år elbil-kampagnegaranti).
+   - **5 år:** VW, Škoda, Audi, Cupra (Semler Gruppen indførte 5 år/150.000 km fra dec. 2024), Polestar (5 år/150.000 km fra okt. 2025), Renault (5 år/150.000 km på fabriksnye elbiler fra maj 2025), Hyundai (5 år uden km-begrænsning), Volvo (5 år/200.000 km), Peugeot & Citroën (5 år i DK fra 2025), Ford (5 år på elbiler), Mercedes-Benz (5 år elbil-kampagnegaranti).
    - **4 år:** Tesla (4 år/80.000 km).
    - **3 år:** Toyota (3 år fabriksgaranti + op til 10 år serviceaktiveret via Toyota Relax), Nissan, Dacia.
-   - **2 år:** BMW, MINI, Polestar.
+   - **2 år:** BMW, MINI.
 3. **Vigtige praktiske faldgruber for danske købere:**
    - **0 kg anhængertræk:** VW ID.3 & Cupra Born (kun cykelholder), Peugeot E-208 & E-2008, BYD Dolphin, Hyundai Inster, Dacia Spring, samt **Mercedes EQB i 7-sæders opsætning** (træk udelukker 3. sæderække).
    - **Ingen Apple CarPlay / Android Auto:** Tesla Model 3 & Model Y.

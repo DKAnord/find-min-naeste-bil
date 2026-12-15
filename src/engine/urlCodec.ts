@@ -94,6 +94,16 @@ function encodeCriterionToken(item: SelectedCriterion): string | null {
   return `${item.criterionId}${lock}:${filtered.join('|')}`;
 }
 
+function encodeCriteriaQueryValue(raw: string): string {
+  // Keep structural delimiters `,`, `:`, `|`, `!`, `-` human-readable while
+  // percent-encoding non-ASCII characters (e.g. Škoda, Citroën) and spaces safely.
+  return encodeURIComponent(raw)
+    .replace(/%2C/gi, ',')
+    .replace(/%3A/gi, ':')
+    .replace(/%7C/gi, '|')
+    .replace(/%21/gi, '!');
+}
+
 function normalizeOptions(options?: readonly string[] | EncodeUrlOptions): EncodeUrlOptions {
   if (!options) return {};
   if (Array.isArray(options)) {
@@ -201,7 +211,7 @@ export function encodeSearchStateToParams(
  * Encodes a SearchState into a compact, human-readable query string (without leading `?`).
  * Returns `''` when state equals defaults, no cars are compared, and no `?navn=` is preserved.
  *
- * Example: `m=new&c=fuelType!:el,trunkLiters!:470,wltpRangeKm:450,heatPump,sunroofOpenable`
+ * Example: `m=used&c=fuelType!:el,trunkLiters!:470,wltpRangeKm:450,heatPump,sunroofOpenable`
  */
 export function encodeSearchState(
   state: SearchState,
@@ -217,7 +227,7 @@ export function encodeSearchState(
   if (entries.s) parts.push(`s=${entries.s}`);
   if (entries.cp) parts.push(`cp=${entries.cp}`);
   if (entries.cd) parts.push(`cd=${entries.cd}`);
-  if (entries.c) parts.push(`c=${entries.c}`);
+  if (entries.c) parts.push(`c=${encodeCriteriaQueryValue(entries.c)}`);
   if (entries.cmp) parts.push(`cmp=${entries.cmp}`);
 
   return parts.join('&');

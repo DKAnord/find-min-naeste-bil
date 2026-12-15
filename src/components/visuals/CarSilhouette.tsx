@@ -3,13 +3,14 @@ import type { BodySilhouette, CarTrim, FuelType } from '../../types/car';
 import './visuals.css';
 
 export type CarSilhouetteSize = 'sm' | 'md' | 'lg' | 'fluid';
+export type CarSilhouetteTheme = 'light' | 'dark';
 
 export interface CarSilhouetteProps {
   /** Vehicle body profile silhouette (supports all BodyType values + 'fastback'). */
   silhouette: BodySilhouette;
-  /** Drives subtle studio floor light & powertrain accent color. */
+  /** Drives luminous studio floor light & powertrain accent color. */
   fuelType: FuelType;
-  /** Muted hex paint color (e.g. car.imageAccentColor). Defaults to Nordic mineral slate. */
+  /** Muted hex paint color (e.g. car.imageAccentColor). Defaults to metallic slate. */
   accentColor?: string;
   /** Renders a visibly tilted openable glass sunroof above the roofline. */
   hasOpenableSunroof?: boolean;
@@ -19,6 +20,8 @@ export interface CarSilhouetteProps {
   sunroofOptional?: boolean;
   /** Preset size or 'fluid' to fill parent width responsively. */
   size?: CarSilhouetteSize;
+  /** Surface context: 'light' (cards, default) or 'dark' (obsidian showcase/hero). */
+  theme?: CarSilhouetteTheme;
   /** Highlights the studio floor pedestal (e.g. pinned for compare or focused card). */
   selected?: boolean;
   /** Enables gentle studio hover micro-elevation on standalone usage. */
@@ -100,39 +103,39 @@ const SILHOUETTES: Record<BodySilhouette, SilhouetteGeometry> = {
   },
   stationcar: {
     bodyPath:
-      'M 28 75 C 24 74 23 69 25 62 L 30 48 C 33 40 39 33 48 31 L 146 30 C 154 30 160 33 167 38 L 187 48 L 244 53 C 252 54 256 60 256 67 L 254 74 C 253 77 250 78 245 78 L 228 78 C 227 66 219 58 208 58 C 197 58 189 66 188 78 L 96 78 C 95 66 87 58 76 58 C 65 58 57 66 56 78 L 33 78 C 30 78 28 77 28 75 Z',
+      'M 18 75 C 14 74 14 68 16 61 L 20 46 C 23 38 29 31 38 29.5 L 148 29 C 156 29 162 32 169 37 L 190 47.5 L 248 52.5 C 256 53.5 260 60 260 67 L 258 74 C 257 77 254 78 249 78 L 232 78 C 231 66 223 58 212 58 C 201 58 193 66 192 78 L 94 78 C 93 66 85 58 74 58 C 63 58 55 66 54 78 L 24 78 C 20 78 18 77 18 75 Z',
     glassPath:
-      'M 50 34.5 L 144 33.5 C 150 33.5 156 36 161 40 L 177 49 L 40 48.5 C 42 42 45 37 50 34.5 Z',
+      'M 38 33.5 L 146 33 C 152 33 158 35.5 163 39.5 L 180 48.5 L 28 48 C 30 41.5 33 36 38 33.5 Z',
     pillarLines: [
-      { x1: 116, y1: 33.5, x2: 113, y2: 49 },
-      { x1: 76, y1: 34, x2: 71, y2: 49 },
+      { x1: 118, y1: 33, x2: 115, y2: 48.5 },
+      { x1: 76, y1: 33.2, x2: 72, y2: 48.5 },
     ],
-    creasePath: 'M 32 54 Q 140 50 248 57',
-    rockerPath: 'M 98 75.5 L 186 75.5',
-    headlightPath: 'M 238 56.5 L 253 58.5 L 251 62 L 237 60 Z',
-    taillightPath: 'M 25 53 L 38 53.5 L 36.5 57 L 24.5 56.5 Z',
-    roofRailPath: 'M 54 28.5 L 142 28.5',
-    sunroof: { x1: 88, y1: 30, x2: 140, y2: 30 },
-    panoPath: 'M 64 30.4 L 142 30.4',
-    rearWheel: { cx: 76, cy: 76.5, r: 15.5 },
-    frontWheel: { cx: 208, cy: 76.5, r: 15.5 },
-    shadow: { cx: 140, rx: 118 },
+    creasePath: 'M 21 53.5 Q 140 49.5 252 56.5',
+    rockerPath: 'M 96 75.5 L 190 75.5',
+    headlightPath: 'M 242 56 L 257 58 L 255 61.5 L 241 59.5 Z',
+    taillightPath: 'M 16 51.5 L 30 52 L 28.5 55.5 L 15.5 55 Z',
+    roofRailPath: 'M 40 27.6 L 144 27.6',
+    sunroof: { x1: 88, y1: 29, x2: 142, y2: 29 },
+    panoPath: 'M 46 29.4 L 144 29.4',
+    rearWheel: { cx: 74, cy: 76.5, r: 15.5 },
+    frontWheel: { cx: 212, cy: 76.5, r: 15.5 },
+    shadow: { cx: 138, rx: 124 },
   },
   hatchback: {
     bodyPath:
-      'M 45 75 C 41 74 40 69 42 62 L 46 47 C 49 39 56 32 64 30 L 146 30 C 154 30 160 33 166 38 L 185 48 L 234 53 C 241 54 246 60 246 67 L 244 74 C 243 77 240 78 235 78 L 222 78 C 221 66 213 58 202 58 C 191 58 183 66 182 78 L 102 78 C 101 66 93 58 82 58 C 71 58 63 66 62 78 L 50 78 C 47 78 45 77 45 75 Z',
+      'M 52 75 C 48 74 47 69 49 62 L 54 47 C 57 39 64 32 72 30 L 146 30 C 154 30 160 33 166 38 L 184 48 L 228 53 C 235 54 240 60 240 67 L 238 74 C 237 77 234 78 229 78 L 218 78 C 217 66 209 58 198 58 C 187 58 179 66 178 78 L 108 78 C 107 66 99 58 88 58 C 77 58 69 66 68 78 L 57 78 C 54 78 52 77 52 75 Z',
     glassPath:
-      'M 64 34 L 143 33.5 C 149 33.5 155 36 160 40 L 176 49 L 56 48.5 C 58 42 60 36.5 64 34 Z',
-    pillarLines: [{ x1: 118, y1: 33.5, x2: 115, y2: 49 }],
-    creasePath: 'M 47 54 Q 142 50 238 57',
-    rockerPath: 'M 104 75.5 L 180 75.5',
-    headlightPath: 'M 228 56.5 L 243 58.5 L 241 62 L 227 60 Z',
-    taillightPath: 'M 42 51.5 L 54 52.5 L 52.5 56 L 41.5 55 Z',
-    sunroof: { x1: 92, y1: 30, x2: 140, y2: 30 },
-    panoPath: 'M 74 30.4 L 142 30.4',
-    rearWheel: { cx: 82, cy: 76.5, r: 15.5 },
-    frontWheel: { cx: 202, cy: 76.5, r: 15.5 },
-    shadow: { cx: 143, rx: 106 },
+      'M 72 34 L 143 33.5 C 149 33.5 155 36 160 40 L 175 49 L 64 48.5 C 66 42 68 36.5 72 34 Z',
+    pillarLines: [{ x1: 120, y1: 33.5, x2: 117, y2: 49 }],
+    creasePath: 'M 54 54 Q 144 50 232 57',
+    rockerPath: 'M 110 75.5 L 176 75.5',
+    headlightPath: 'M 222 56.5 L 237 58.5 L 235 62 L 221 60 Z',
+    taillightPath: 'M 49.5 51.5 L 61 52.5 L 59.5 56 L 49 55 Z',
+    sunroof: { x1: 94, y1: 30, x2: 140, y2: 30 },
+    panoPath: 'M 78 30.4 L 142 30.4',
+    rearWheel: { cx: 88, cy: 76.5, r: 15.5 },
+    frontWheel: { cx: 198, cy: 76.5, r: 15.5 },
+    shadow: { cx: 144, rx: 98 },
   },
   sedan: {
     bodyPath:
@@ -206,46 +209,34 @@ const SILHOUETTES: Record<BodySilhouette, SilhouetteGeometry> = {
 interface FuelPalette {
   floorGlow: string;
   floorLine: string;
-  badgeBg: string;
-  badgeStroke: string;
-  labelDa: string;
+  caliper: string;
 }
 
 const FUEL_PALETTES: Record<FuelType, FuelPalette> = {
   el: {
-    floorGlow: '#1B8064',
-    floorLine: '#1D5E53',
-    badgeBg: '#E9F4EE',
-    badgeStroke: '#16593C',
-    labelDa: 'El',
+    floorGlow: '#10B981',
+    floorLine: '#059669',
+    caliper: '#10B981',
   },
   phev: {
-    floorGlow: '#B87214',
-    floorLine: '#9E6110',
-    badgeBg: '#FBF3E2',
-    badgeStroke: '#844D0B',
-    labelDa: 'PHEV',
+    floorGlow: '#F59E0B',
+    floorLine: '#D97706',
+    caliper: '#F59E0B',
   },
   hybrid: {
-    floorGlow: '#B87214',
-    floorLine: '#9E6110',
-    badgeBg: '#FBF3E2',
-    badgeStroke: '#844D0B',
-    labelDa: 'Hybrid',
+    floorGlow: '#F59E0B',
+    floorLine: '#D97706',
+    caliper: '#F59E0B',
   },
   benzin: {
-    floorGlow: '#3D5F7D',
-    floorLine: '#3B5770',
-    badgeBg: '#ECF2F9',
-    badgeStroke: '#1E4B7A',
-    labelDa: 'Benzin',
+    floorGlow: '#38BDF8',
+    floorLine: '#0284C7',
+    caliper: '#FF5A1F',
   },
   diesel: {
-    floorGlow: '#485A68',
-    floorLine: '#42525E',
-    badgeBg: '#EFF2EE',
-    badgeStroke: '#43524C',
-    labelDa: 'Diesel',
+    floorGlow: '#64748B',
+    floorLine: '#475569',
+    caliper: '#94A3B8',
   },
 };
 
@@ -256,10 +247,6 @@ const SIZE_CLASSES: Record<CarSilhouetteSize, string> = {
   fluid: 'w-full h-auto',
 };
 
-/**
- * Safely normalizes an optional hex paint color and generates highlight/shade stops
- * so any car.imageAccentColor renders like realistic Scandinavian metallic studio paint.
- */
 function sanitizePaintHex(hex?: string): string {
   if (!hex) return '#3C525C';
   const trimmed = hex.trim();
@@ -287,42 +274,61 @@ function adjustHexBrightness(hex: string, amount: number): string {
   return `#${nr.toString(16).padStart(2, '0')}${ng.toString(16).padStart(2, '0')}${nb.toString(16).padStart(2, '0')}`;
 }
 
-function AlloyWheel({ cx, cy, r }: { cx: number; cy: number; r: number }) {
-  const rimR = r * 0.64;
+function AlloyWheel({
+  cx,
+  cy,
+  r,
+  caliperColor,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  caliperColor: string;
+}) {
+  const rimR = r * 0.65;
   const hubR = r * 0.22;
   const spokeAngles = [0, 72, 144, 216, 288];
 
   return (
     <g>
       {/* Tire sidewall */}
-      <circle cx={cx} cy={cy} r={r} fill="#1B2220" />
+      <circle cx={cx} cy={cy} r={r} fill="#12171D" />
       <circle
         cx={cx}
         cy={cy}
         r={r - 1.1}
         fill="none"
-        stroke="#2E3835"
+        stroke="#2C3643"
         strokeWidth="0.9"
       />
       {/* Brake rotor recess */}
-      <circle cx={cx} cy={cy} r={rimR} fill="#2A3330" />
+      <circle cx={cx} cy={cy} r={rimR} fill="#1E2732" />
       <circle
         cx={cx}
         cy={cy}
         r={rimR * 0.72}
         fill="none"
-        stroke="#46524E"
+        stroke="#475569"
         strokeWidth="1.2"
         opacity="0.7"
       />
-      {/* Outer alloy rim lip */}
+      {/* Subtle performance brake caliper */}
+      <path
+        d={`M ${(cx - rimR * 0.62).toFixed(1)} ${(cy - rimR * 0.25).toFixed(1)} A ${(rimR * 0.7).toFixed(1)} ${(rimR * 0.7).toFixed(1)} 0 0 0 ${(cx - rimR * 0.56).toFixed(1)} ${(cy + rimR * 0.35).toFixed(1)}`}
+        stroke={caliperColor}
+        strokeOpacity="0.85"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Outer diamond-cut alloy rim lip */}
       <circle
         cx={cx}
         cy={cy}
         r={rimR}
         fill="none"
-        stroke="#D4DDD8"
-        strokeWidth="1.75"
+        stroke="#E2E8F0"
+        strokeWidth="1.8"
       />
       {/* 5-spoke turbine alloy spokes */}
       {spokeAngles.map((deg) => {
@@ -338,14 +344,14 @@ function AlloyWheel({ cx, cy, r }: { cx: number; cy: number; r: number }) {
             y1={y1}
             x2={x2}
             y2={y2}
-            stroke="#C7D2CC"
-            strokeWidth="1.5"
+            stroke="#CBD5E1"
+            strokeWidth="1.55"
             strokeLinecap="round"
           />
         );
       })}
       {/* Center hub cap */}
-      <circle cx={cx} cy={cy} r={hubR} fill="#1E2724" stroke="#DCE3DF" strokeWidth="0.9" />
+      <circle cx={cx} cy={cy} r={hubR} fill="#0F141A" stroke="#F1F5F9" strokeWidth="0.95" />
     </g>
   );
 }
@@ -358,6 +364,7 @@ export function CarSilhouette({
   hasPanoramicGlass = false,
   sunroofOptional = false,
   size = 'md',
+  theme = 'light',
   selected = false,
   interactive = false,
   label,
@@ -366,10 +373,11 @@ export function CarSilhouette({
   const uid = useId().replace(/:/g, '');
   const geom = SILHOUETTES[silhouette] ?? SILHOUETTES.suv;
   const fuel = FUEL_PALETTES[fuelType] ?? FUEL_PALETTES.el;
+  const isDark = theme === 'dark';
 
   const baseHex = sanitizePaintHex(accentColor);
-  const paintLight = adjustHexBrightness(baseHex, 0.28);
-  const paintMid = baseHex;
+  const paintLight = adjustHexBrightness(baseHex, isDark ? 0.42 : 0.32);
+  const paintMid = isDark ? adjustHexBrightness(baseHex, 0.1) : baseHex;
   const paintDark = adjustHexBrightness(baseHex, -0.32);
 
   const bodyGradId = `car-body-${uid}`;
@@ -377,6 +385,7 @@ export function CarSilhouette({
   const floorGlowId = `car-glow-${uid}`;
   const shadowGradId = `car-shadow-${uid}`;
   const sunroofGradId = `car-sunroof-${uid}`;
+  const panoGradId = `car-pano-${uid}`;
 
   return (
     <div
@@ -394,62 +403,78 @@ export function CarSilhouette({
         aria-hidden={label ? undefined : true}
       >
         <defs>
-          {/* Studio metallic body paint gradient */}
+          {/* Showroom metallic studio paint gradient */}
           <linearGradient id={bodyGradId} x1="0" y1="20" x2="0" y2="82" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stopColor={paintLight} />
-            <stop offset="38%" stopColor={paintMid} />
+            <stop offset="34%" stopColor={paintMid} />
             <stop offset="72%" stopColor={paintDark} />
-            <stop offset="100%" stopColor={adjustHexBrightness(baseHex, -0.45)} />
+            <stop offset="100%" stopColor={adjustHexBrightness(baseHex, -0.46)} />
           </linearGradient>
 
-          {/* Cabin dark-tinted acoustic glass */}
+          {/* Cabin acoustic dark-tinted glazing */}
           <linearGradient id={glassGradId} x1="55" y1="24" x2="185" y2="52" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#1A2528" />
-            <stop offset="48%" stopColor="#2A3A40" />
-            <stop offset="56%" stopColor="#3B5058" />
-            <stop offset="100%" stopColor="#172124" />
+            <stop offset="0%" stopColor="#121A22" />
+            <stop offset="46%" stopColor="#243542" />
+            <stop offset="56%" stopColor="#3B5364" />
+            <stop offset="100%" stopColor="#10171E" />
           </linearGradient>
 
-          {/* Subtle fuel-type studio floor reflection */}
+          {/* Luminous showroom floor fuel spotlight reflection */}
           <radialGradient id={floorGlowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={fuel.floorGlow} stopOpacity={selected ? '0.28' : '0.16'} />
-            <stop offset="65%" stopColor={fuel.floorGlow} stopOpacity={selected ? '0.09' : '0.04'} />
+            <stop
+              offset="0%"
+              stopColor={fuel.floorGlow}
+              stopOpacity={isDark ? (selected ? '0.45' : '0.3') : selected ? '0.3' : '0.2'}
+            />
+            <stop
+              offset="62%"
+              stopColor={fuel.floorGlow}
+              stopOpacity={isDark ? '0.12' : '0.06'}
+            />
             <stop offset="100%" stopColor={fuel.floorGlow} stopOpacity="0" />
           </radialGradient>
 
           {/* Ground contact ambient occlusion */}
           <radialGradient id={shadowGradId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#141B19" stopOpacity="0.28" />
-            <stop offset="72%" stopColor="#141B19" stopOpacity="0.09" />
-            <stop offset="100%" stopColor="#141B19" stopOpacity="0" />
+            <stop offset="0%" stopColor="#090D12" stopOpacity={isDark ? '0.68' : '0.32'} />
+            <stop offset="72%" stopColor="#090D12" stopOpacity={isDark ? '0.26' : '0.1'} />
+            <stop offset="100%" stopColor="#090D12" stopOpacity="0" />
           </radialGradient>
 
           {/* Openable sunroof sky specular sheen */}
           <linearGradient id={sunroofGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#7EC4B2" stopOpacity="0.9" />
-            <stop offset="50%" stopColor="#D7EFE9" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#2C4A46" stopOpacity="0.9" />
+            <stop offset="0%" stopColor="#34D399" stopOpacity="0.95" />
+            <stop offset="50%" stopColor="#F0FDF4" stopOpacity="0.98" />
+            <stop offset="100%" stopColor="#F59E0B" stopOpacity="0.9" />
+          </linearGradient>
+
+          {/* Flush panoramic fixed-glass roof sky-reflection gradient */}
+          <linearGradient id={panoGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.72" />
+            <stop offset="35%" stopColor="#E0F2FE" stopOpacity="0.95" />
+            <stop offset="68%" stopColor="#7DD3FC" stopOpacity="0.82" />
+            <stop offset="100%" stopColor="#0284C7" stopOpacity="0.68" />
           </linearGradient>
         </defs>
 
-        {/* Studio floor fuel accent reflection plane */}
+        {/* Showroom floor studio spotlight pool */}
         <ellipse
           cx={geom.shadow.cx}
           cy={95}
-          rx={geom.shadow.rx + 12}
-          ry={10.5}
+          rx={geom.shadow.rx + 18}
+          ry={12}
           fill={`url(#${floorGlowId})`}
         />
 
-        {/* Subtle architectural studio horizon hairline */}
+        {/* Crisp showroom pedestal horizon line */}
         <line
-          x1={Math.max(12, geom.shadow.cx - geom.shadow.rx - 8)}
+          x1={Math.max(10, geom.shadow.cx - geom.shadow.rx - 10)}
           y1={92.5}
-          x2={Math.min(268, geom.shadow.cx + geom.shadow.rx + 8)}
+          x2={Math.min(270, geom.shadow.cx + geom.shadow.rx + 10)}
           y2={92.5}
           stroke={fuel.floorLine}
-          strokeOpacity={selected ? '0.35' : '0.18'}
-          strokeWidth="1"
+          strokeOpacity={isDark ? (selected ? '0.65' : '0.42') : selected ? '0.42' : '0.24'}
+          strokeWidth="1.15"
           strokeLinecap="round"
         />
 
@@ -458,58 +483,63 @@ export function CarSilhouette({
           cx={geom.shadow.cx}
           cy={92.5}
           rx={geom.shadow.rx}
-          ry={5}
+          ry={5.2}
           fill={`url(#${shadowGradId})`}
         />
 
-        {/* Car body elevation group (carries gentle studio hover motion) */}
+        {/* Car elevation group (carries smooth studio hover lift) */}
         <g className="showroom-car-stage">
-          {/* Openable sunroof — tilted glass vent panel above roof contour */}
+          {/* Openable sunroof — visibly tilted glass vent panel */}
           {hasOpenableSunroof && (
             <g>
-              {/* Subtle cabin opening shadow under tilted pane */}
               <path
-                d={`M ${geom.sunroof.x1 + 3} ${geom.sunroof.y1} L ${geom.sunroof.x2 - 2} ${geom.sunroof.y2} L ${geom.sunroof.x2 - 4} ${geom.sunroof.y2 - 3.6} Z`}
-                fill="#141B19"
-                fillOpacity="0.35"
+                d={`M ${geom.sunroof.x1 + 3} ${geom.sunroof.y1} L ${geom.sunroof.x2 - 2} ${geom.sunroof.y2} L ${geom.sunroof.x2 - 4} ${geom.sunroof.y2 - 4} Z`}
+                fill="#0B0F14"
+                fillOpacity="0.45"
               />
-              {/* Tilted glass sunroof panel */}
               <line
                 x1={geom.sunroof.x1}
                 y1={geom.sunroof.y1 - 0.5}
                 x2={geom.sunroof.x2}
-                y2={geom.sunroof.y2 - 5}
-                stroke="#1E2F2C"
-                strokeWidth="3.2"
+                y2={geom.sunroof.y2 - 5.4}
+                stroke="#0F172A"
+                strokeWidth="3.4"
                 strokeLinecap="round"
               />
               <line
                 x1={geom.sunroof.x1 + 1}
                 y1={geom.sunroof.y1 - 1.3}
                 x2={geom.sunroof.x2 - 0.5}
-                y2={geom.sunroof.y2 - 5.6}
+                y2={geom.sunroof.y2 - 6}
                 stroke={`url(#${sunroofGradId})`}
-                strokeWidth="1.4"
+                strokeWidth="1.6"
                 strokeLinecap="round"
                 strokeDasharray={sunroofOptional ? '4 2.5' : undefined}
               />
             </g>
           )}
 
-          {/* Flush panoramic glass roof (when openable sunroof is not active) */}
+          {/* Flush panoramic glass roof — clearly distinguishable dark-tinted canopy + sky-glass sheen */}
           {hasPanoramicGlass && !hasOpenableSunroof && (
             <g>
               <path
                 d={geom.panoPath}
-                stroke="#1C2C30"
-                strokeWidth="2.8"
+                stroke="#0B1319"
+                strokeWidth="4.6"
                 strokeLinecap="round"
               />
               <path
                 d={geom.panoPath}
-                stroke="#9EC4CE"
-                strokeOpacity="0.65"
-                strokeWidth="1"
+                stroke={`url(#${panoGradId})`}
+                strokeWidth="2.1"
+                strokeLinecap="round"
+              />
+              <path
+                d={geom.panoPath}
+                stroke="#FFFFFF"
+                strokeOpacity="0.6"
+                strokeWidth="0.85"
+                strokeDasharray="10 14"
                 strokeLinecap="round"
               />
             </g>
@@ -519,10 +549,10 @@ export function CarSilhouette({
           {geom.roofRailPath && (
             <path
               d={geom.roofRailPath}
-              stroke="#8B9994"
-              strokeWidth="1.2"
+              stroke={isDark ? '#CBD5E1' : '#8B9994'}
+              strokeWidth="1.25"
               strokeLinecap="round"
-              opacity="0.7"
+              opacity={isDark ? '0.65' : '0.75'}
             />
           )}
 
@@ -531,21 +561,21 @@ export function CarSilhouette({
             cx={geom.rearWheel.cx}
             cy={geom.rearWheel.cy}
             r={geom.rearWheel.r + 3.2}
-            fill="#151C1A"
+            fill="#0D1217"
           />
           <circle
             cx={geom.frontWheel.cx}
             cy={geom.frontWheel.cy}
             r={geom.frontWheel.r + 3.2}
-            fill="#151C1A"
+            fill="#0D1217"
           />
 
           {/* Sculpted car body shell */}
           <path
             d={geom.bodyPath}
             fill={`url(#${bodyGradId})`}
-            stroke={adjustHexBrightness(baseHex, -0.42)}
-            strokeWidth="1"
+            stroke={isDark ? 'rgba(255,255,255,0.22)' : adjustHexBrightness(baseHex, -0.42)}
+            strokeWidth="1.05"
             strokeLinejoin="round"
           />
 
@@ -555,8 +585,8 @@ export function CarSilhouette({
             d={geom.glassPath}
             fill="none"
             stroke="#FFFFFF"
-            strokeOpacity="0.16"
-            strokeWidth="0.75"
+            strokeOpacity="0.22"
+            strokeWidth="0.8"
           />
 
           {/* B & C Pillars */}
@@ -567,8 +597,8 @@ export function CarSilhouette({
               y1={pillar.y1}
               x2={pillar.x2}
               y2={pillar.y2}
-              stroke="#141B19"
-              strokeWidth="2.2"
+              stroke="#0D1217"
+              strokeWidth="2.25"
               strokeLinecap="round"
             />
           ))}
@@ -577,43 +607,45 @@ export function CarSilhouette({
           <path
             d={geom.creasePath}
             stroke="#FFFFFF"
-            strokeOpacity="0.34"
-            strokeWidth="1.15"
+            strokeOpacity={isDark ? '0.45' : '0.38'}
+            strokeWidth="1.25"
             strokeLinecap="round"
             fill="none"
           />
 
-          {/* Subtle lower rocker sill trim */}
+          {/* Lower aerodynamic sill trim */}
           <path
             d={geom.rockerPath}
-            stroke="#141B19"
-            strokeOpacity="0.45"
-            strokeWidth="2"
+            stroke="#0B0F14"
+            strokeOpacity="0.5"
+            strokeWidth="2.1"
             strokeLinecap="round"
           />
 
           {/* Front LED DRL blade */}
-          <path d={geom.headlightPath} fill="#F5FAF8" fillOpacity="0.92" />
+          <path d={geom.headlightPath} fill="#F8FAFC" fillOpacity="0.96" />
           <path
             d={geom.headlightPath}
             stroke={fuel.floorGlow}
-            strokeOpacity="0.35"
-            strokeWidth="0.6"
+            strokeOpacity="0.55"
+            strokeWidth="0.7"
           />
 
-          {/* Rear slim ruby LED taillight */}
-          <path d={geom.taillightPath} fill="#B83B3B" fillOpacity="0.88" />
+          {/* Rear slim ember-ruby LED taillight */}
+          <path d={geom.taillightPath} fill="#EF4444" fillOpacity="0.94" />
 
-          {/* Precision 5-spoke turbine alloy wheels */}
+          {/* Precision 5-spoke turbine alloy wheels with caliper */}
           <AlloyWheel
             cx={geom.rearWheel.cx}
             cy={geom.rearWheel.cy}
             r={geom.rearWheel.r}
+            caliperColor={fuel.caliper}
           />
           <AlloyWheel
             cx={geom.frontWheel.cx}
             cy={geom.frontWheel.cy}
             r={geom.frontWheel.r}
+            caliperColor={fuel.caliper}
           />
         </g>
       </svg>

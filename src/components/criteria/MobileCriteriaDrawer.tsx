@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { RotateCcw, Scale, SlidersHorizontal, X } from 'lucide-react';
 import '../../styles/showroom.css';
 import type { SearchState } from '../../types/criteria';
@@ -36,13 +36,15 @@ export function MobileCriteriaDrawer({
   hideFloatingBar = false,
 }: MobileCriteriaDrawerProps) {
   const activeCount = searchState.criteria.length;
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Escape key & scroll lock while drawer is open
+  // Escape key, initial focus & scroll lock while drawer is open
   useEffect(() => {
     if (!isOpen) return;
 
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -67,20 +69,20 @@ export function MobileCriteriaDrawer({
 
   return (
     <div className="lg:hidden">
-      {/* Floating bottom CTA bar */}
+      {/* V2 Obsidian Floating Bottom CTA Bar */}
       {!hideFloatingBar && !isOpen && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-4 pb-3 pt-2 pb-safe">
-          <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2 rounded-full border border-border-strong/90 bg-surface/95 p-1.5 shadow-[0_8px_28px_rgba(20,27,25,0.14)] backdrop-blur-md">
+          <div className="pointer-events-auto mx-auto flex max-w-md items-center gap-2 rounded-full border border-white/15 bg-[#0B0F14]/95 p-1.5 shadow-[0_12px_32px_rgba(11,15,20,0.34)] backdrop-blur-md">
             <button
               type="button"
               onClick={onOpen}
-              className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-spruce-700 px-4 text-sm font-semibold text-white transition-colors active:bg-spruce-800"
+              className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-[#FF5A1F] px-4 text-sm font-bold text-white transition-colors duration-150 hover:bg-[#EA580C] active:bg-[#C2410C]"
             >
-              <SlidersHorizontal className="h-4 w-4" strokeWidth={2} />
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={2.2} />
               <span>
                 {activeCount > 0 ? `Tilpas krav (${activeCount})` : 'Vælg dine krav'}
               </span>
-              <span className="tabular-nums rounded-full bg-white/18 px-2 py-0.5 text-xs font-medium text-white">
+              <span className="tabular-nums rounded-full bg-black/22 px-2 py-0.5 text-xs font-semibold text-white">
                 {matchedCount} {matchedCount === 1 ? 'bil' : 'biler'}
               </span>
             </button>
@@ -90,9 +92,9 @@ export function MobileCriteriaDrawer({
                 type="button"
                 onClick={onOpenCompare}
                 aria-label={`Sammenlign ${compareCount} valgte biler`}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-border-strong bg-surface-subtle px-3.5 text-xs font-semibold text-ink transition-colors active:bg-surface-muted"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[#10B981]/50 bg-[#10B981]/18 px-3.5 text-xs font-bold text-[#A7F3D0] transition-colors active:bg-[#10B981]/30"
               >
-                <Scale className="h-4 w-4 text-spruce-700" strokeWidth={1.85} />
+                <Scale className="h-4 w-4 text-[#10B981]" strokeWidth={2} />
                 <span className="tabular-nums">{compareCount}</span>
               </button>
             )}
@@ -114,21 +116,21 @@ export function MobileCriteriaDrawer({
             tabIndex={-1}
             aria-label="Luk krav-panel"
             onClick={onClose}
-            className="showroom-drawer-backdrop fixed inset-0 bg-ink/40"
+            className="showroom-drawer-backdrop fixed inset-0 bg-[#0B0F14]/55"
           />
 
           {/* Sheet panel */}
-          <div className="showroom-drawer-sheet relative z-10 flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[20px] bg-canvas shadow-[var(--shadow-drawer)]">
+          <div className="showroom-drawer-sheet relative z-10 flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[22px] bg-[#F3F5F8] shadow-[var(--shadow-drawer)]">
             {/* Grabber + sticky sheet header */}
-            <div className="shrink-0 border-b border-border-subtle bg-surface px-4 pb-3 pt-2.5">
-              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-border-strong" />
+            <div className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-2.5">
+              <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300" />
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold tracking-[-0.015em] text-ink">
+                  <h2 className="text-base font-bold tracking-[-0.02em] text-ink">
                     Tilpas dine krav
                   </h2>
                   {activeCount > 0 && (
-                    <span className="tabular-nums rounded-full bg-spruce-50 px-2 py-0.5 text-xs font-semibold text-spruce-700">
+                    <span className="tabular-nums rounded-full border border-[#99F6E4] bg-[#F0FDFA] px-2 py-0.5 text-xs font-semibold text-[#0F766E]">
                       {activeCount} valgt
                     </span>
                   )}
@@ -139,25 +141,26 @@ export function MobileCriteriaDrawer({
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-xs font-medium text-ink-secondary hover:bg-surface-subtle"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#54645D] hover:bg-slate-100 hover:text-ink"
                     >
                       <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} />
                       <span>Nulstil</span>
                     </button>
                   )}
                   <button
+                    ref={closeButtonRef}
                     type="button"
                     onClick={onClose}
                     aria-label="Luk krav-panel"
-                    className="flex h-9 w-9 items-center justify-center rounded-full bg-surface-subtle text-ink-secondary hover:bg-surface-muted hover:text-ink"
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 hover:text-ink"
                   >
-                    <X className="h-4 w-4" strokeWidth={2} />
+                    <X className="h-4 w-4" strokeWidth={2.2} />
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Scrollable criteria body */}
+            {/* Scrollable criteria body (hideResetButton avoids duplicate Nulstil) */}
             <div className="flex-1 overflow-y-auto px-4 py-4 showroom-scrollbar">
               <CriteriaBuilder
                 searchState={searchState}
@@ -165,17 +168,18 @@ export function MobileCriteriaDrawer({
                 onReset={handleReset}
                 matchedCount={matchedCount}
                 showPresets={true}
+                hideResetButton={true}
                 showCompromises={showCompromises}
                 onToggleCompromises={onToggleCompromises}
               />
             </div>
 
             {/* Sticky bottom CTA footer */}
-            <div className="shrink-0 border-t border-border-subtle bg-surface px-4 py-3 pb-safe">
+            <div className="shrink-0 border-t border-slate-200 bg-white px-4 py-3 pb-safe">
               <button
                 type="button"
                 onClick={onClose}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[12px] bg-spruce-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-spruce-600 active:bg-spruce-800"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[13px] bg-[#0B0F14] px-5 text-sm font-bold text-white transition-colors hover:bg-[#1E293B] active:bg-black"
               >
                 {matchedCount > 0 ? (
                   <span className="tabular-nums">

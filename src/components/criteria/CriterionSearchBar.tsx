@@ -7,6 +7,7 @@ import type {
   CriterionValue,
   SelectedCriterion,
 } from '../../types/criteria';
+import { CriterionIcon } from '../visuals/CriterionIcon';
 import {
   formatCriterionValueDa,
   searchCriteriaCatalog,
@@ -24,7 +25,7 @@ const EXAMPLE_QUERIES = [
   'hundebur',
   'campingvogn',
   '500 km',
-  'vinterpakke',
+  'skoda',
   '7 sæder',
 ] as const;
 
@@ -111,13 +112,13 @@ export function CriterionSearchBar({
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <label htmlFor={`${listboxId}-input`} className="sr-only">
-        Søg efter krav og udstyr på dansk
+        Søg efter krav, bilmærke og udstyr på dansk
       </label>
 
       <div className="relative">
         <Search
-          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
-          strokeWidth={1.85}
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#54645D]"
+          strokeWidth={1.9}
         />
         <input
           ref={inputRef}
@@ -135,8 +136,13 @@ export function CriterionSearchBar({
           aria-expanded={showDropdown}
           aria-controls={listboxId}
           aria-autocomplete="list"
+          aria-activedescendant={
+            showDropdown && matches[highlightedIndex]
+              ? `${listboxId}-opt-${highlightedIndex}`
+              : undefined
+          }
           autoComplete="off"
-          className="h-11 w-full rounded-[var(--radius-control)] border border-border-strong bg-surface pl-10 pr-9 text-sm text-ink placeholder:text-ink-muted/85 transition-colors hover:border-spruce-600/60 focus:border-spruce-700 focus:outline-none"
+          className="h-11 w-full rounded-[11px] border border-slate-300 bg-white pl-10 pr-10 text-sm text-ink placeholder:text-[#54645D] transition-colors hover:border-slate-400 focus:border-[#0F766E] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#0F766E] focus-visible:ring-2 focus-visible:ring-[#0F766E]/25"
         />
 
         {query.length > 0 && (
@@ -147,17 +153,17 @@ export function CriterionSearchBar({
               inputRef.current?.focus();
             }}
             aria-label="Ryd søgefelt"
-            className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink"
+            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#54645D] transition-colors hover:bg-slate-100 hover:text-ink"
           >
-            <X className="h-3.5 w-3.5" strokeWidth={2} />
+            <X className="h-4 w-4" strokeWidth={2} />
           </button>
         )}
       </div>
 
-      {/* Quick Danish synonym suggestions when empty */}
+      {/* Quick Danish synonym suggestions when empty (touch-friendly height >= 30px) */}
       {query.trim().length === 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-ink-muted">Prøv:</span>
+          <span className="text-xs font-medium text-[#54645D]">Prøv:</span>
           {EXAMPLE_QUERIES.map((example) => (
             <button
               key={example}
@@ -167,7 +173,7 @@ export function CriterionSearchBar({
                 setIsOpen(true);
                 inputRef.current?.focus();
               }}
-              className="rounded-full border border-border-subtle bg-surface-subtle/75 px-2 py-0.5 text-[11px] font-medium text-ink-secondary transition-colors hover:border-border-strong hover:bg-surface-muted hover:text-ink"
+              className="min-h-[30px] rounded-full border border-slate-200 bg-slate-100/90 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80 hover:text-ink"
             >
               {example}
             </button>
@@ -175,19 +181,21 @@ export function CriterionSearchBar({
         </div>
       )}
 
-      {/* Search results popover */}
+      {/* Search results popover with color-coded CriterionIcon on every match */}
       {showDropdown && (
         <div
           id={listboxId}
           role="listbox"
           aria-label="Matchende kriterier"
-          className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-[340px] overflow-y-auto rounded-[12px] border border-border-strong bg-surface p-1.5 shadow-[0_12px_32px_rgba(20,27,25,0.12)] showroom-scrollbar"
+          className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 max-h-[360px] overflow-y-auto rounded-[14px] border border-slate-300 bg-white p-1.5 shadow-[0_16px_38px_rgba(15,23,42,0.16)] showroom-scrollbar"
         >
           {matches.length === 0 ? (
             <div className="px-3 py-5 text-center">
-              <p className="text-sm font-medium text-ink">Ingen kriterier matcher &ldquo;{query}&rdquo;</p>
-              <p className="mt-1 text-xs text-ink-muted">
-                Prøv hverdagsord som &ldquo;soltag&rdquo;, &ldquo;barnevogn&rdquo;, &ldquo;vinterpakke&rdquo; eller &ldquo;campingvogn&rdquo;.
+              <p className="text-sm font-semibold text-ink">
+                Ingen kriterier matcher &ldquo;{query}&rdquo;
+              </p>
+              <p className="mt-1 text-xs text-[#54645D]">
+                Prøv hverdagsord som &ldquo;soltag&rdquo;, &ldquo;barnevogn&rdquo;, &ldquo;vinterpakke&rdquo;, &ldquo;skoda&rdquo; eller &ldquo;campingvogn&rdquo;.
               </p>
             </div>
           ) : (
@@ -202,40 +210,53 @@ export function CriterionSearchBar({
                     : null;
 
                 return (
-                  <li key={definition.id} role="option" aria-selected={isHighlighted}>
+                  <li
+                    key={definition.id}
+                    id={`${listboxId}-opt-${idx}`}
+                    role="option"
+                    aria-selected={isHighlighted}
+                  >
                     <button
                       type="button"
                       onMouseEnter={() => setHighlightedIndex(idx)}
                       onClick={() => handleSelectMatch(match)}
-                      className={`flex w-full items-start justify-between gap-3 rounded-[9px] px-2.5 py-2 text-left transition-colors ${
-                        isHighlighted ? 'bg-spruce-50/90' : 'hover:bg-surface-subtle'
+                      className={`flex w-full items-start justify-between gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left transition-colors ${
+                        isHighlighted ? 'bg-[#ECFDF5]' : 'hover:bg-slate-50'
                       }`}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-sm font-medium text-ink">
-                            {definition.labelDa}
-                          </span>
-                          {matchedSynonym && (
-                            <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
-                              ≈ {matchedSynonym}
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                        <CriterionIcon
+                          criterionId={definition.id}
+                          size={15}
+                          withBadge
+                          className="mt-0.5 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-semibold text-ink">
+                              {definition.labelDa}
                             </span>
-                          )}
+                            {matchedSynonym && (
+                              <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                ≈ {matchedSynonym}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-[#54645D]">
+                            {CATEGORY_LABEL_MAP[definition.category]} · {definition.descriptionDa}
+                          </p>
                         </div>
-                        <p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">
-                          {CATEGORY_LABEL_MAP[definition.category]} · {definition.descriptionDa}
-                        </p>
                       </div>
 
                       <div className="shrink-0 pt-0.5">
                         {isSelected && !valuePreview ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-met-bg px-2 py-0.5 text-[11px] font-medium text-met-ink">
-                            <Check className="h-3 w-3" strokeWidth={2.25} />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-1 text-[11px] font-semibold text-[#065F46] border border-[#A7F3D0]">
+                            <Check className="h-3 w-3" strokeWidth={2.5} />
                             Valgt
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-spruce-700 px-2.5 py-0.5 text-[11px] font-medium text-white">
-                            <Plus className="h-3 w-3" strokeWidth={2.25} />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#0F766E] px-2.5 py-1 text-[11px] font-semibold text-white">
+                            <Plus className="h-3 w-3" strokeWidth={2.5} />
                             {valuePreview ?? 'Tilføj'}
                           </span>
                         )}
