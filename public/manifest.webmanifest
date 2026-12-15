@@ -1,0 +1,21 @@
+{
+  "name": "Find Min Næste Bil",
+  "short_name": "Næste Bil",
+  "description": "Dansk kriteriebaseret bilvælger med kompromis-motor til nye og nyere brugte biler.",
+  "lang": "da",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F8F6",
+  "theme_color": "#14453D",
+  "categories": ["shopping", "utilities", "finance"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
