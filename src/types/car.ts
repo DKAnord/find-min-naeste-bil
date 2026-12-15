@@ -27,6 +27,16 @@ export interface FeatureAvailability {
   optionPriceDkk?: number;
   /** Optional Danish clarification, e.g. "Indgår i Plus-pakke" or "Kun fast glastag". */
   noteDa?: string;
+  /**
+   * Canonical package/bundle identifier on this trim (e.g. "advanced-pakke", "plus-pakke").
+   * Two optional features sharing the same bundleId on a car are charged only once (max price).
+   */
+  bundleId?: string;
+  /**
+   * Optional list of lower-tier bundleIds strictly included inside this package
+   * (e.g. "innovation-pakke" includes ["premium-pakke"]), preventing hierarchical double-charging.
+   */
+  includesBundles?: string[];
 }
 
 export type FeatureKey =

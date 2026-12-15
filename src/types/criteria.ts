@@ -62,8 +62,10 @@ export type CriterionId =
   | 'matrixLed'
   | 'headUpDisplay'
   // Økonomi & Tryghed
+  | 'brand'
   | 'maxPriceDkk'
   | 'warrantyYears'
+  | 'batteryWarrantyYears'
   | 'monthlyOwnerTaxDkk'
   | 'minYear';
 
