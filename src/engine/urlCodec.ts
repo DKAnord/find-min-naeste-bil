@@ -13,6 +13,7 @@ const VALID_MARKET_MODES = new Set<MarketMode>(['new', 'used', 'both']);
 const VALID_SORT_OPTIONS = new Set<SortOption>([
   'best_match',
   'lowest_price',
+  'best_value',
   'highest_range',
   'largest_trunk',
   'highest_tow',

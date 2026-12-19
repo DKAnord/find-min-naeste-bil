@@ -8,7 +8,7 @@ import {
   Sparkles,
   TrendingDown,
 } from 'lucide-react';
-import { computeValueScore, type BlockingCriterionSummary } from '../../engine';
+import { type BlockingCriterionSummary } from '../../engine';
 import type {
   CompromiseSuggestion,
   CriterionId,
@@ -21,7 +21,7 @@ import { PresetBar } from '../criteria/PresetBar';
 import { CriterionIcon, ParetoValueChart } from '../visuals';
 import { CarMatchCard } from './CarMatchCard';
 
-export type UiSortMode = SortOption | 'best_value';
+export type UiSortMode = SortOption;
 export type ResultsViewTab = 'all' | 'cheaper_compromises';
 
 export interface ResultsListProps {
@@ -53,7 +53,7 @@ export interface ResultsListProps {
   onOpenMobileFilters?: () => void;
 }
 
-const SORT_LABELS: Array<{ value: UiSortMode; labelDa: string }> = [
+const SORT_LABELS: Array<{ value: SortOption; labelDa: string }> = [
   { value: 'best_match', labelDa: 'Bedste match' },
   { value: 'lowest_price', labelDa: 'Laveste pris' },
   { value: 'best_value', labelDa: 'Mest værdi for pengene' },
@@ -63,24 +63,6 @@ const SORT_LABELS: Array<{ value: UiSortMode; labelDa: string }> = [
 ];
 
 const PAGE_SIZE = 24;
-
-function sortByValueForMoney(
-  results: readonly MatchResult[],
-  criteria: SearchState['criteria'],
-): MatchResult[] {
-  return [...results].sort((a, b) => {
-    const scoreA = computeValueScore(a, criteria);
-    const scoreB = computeValueScore(b, criteria);
-
-    if (Math.abs(scoreB - scoreA) > 1e-6) {
-      return scoreB - scoreA;
-    }
-    if (b.fulfilledCount !== a.fulfilledCount) {
-      return b.fulfilledCount - a.fulfilledCount;
-    }
-    return a.effectivePriceDkk - b.effectivePriceDkk;
-  });
-}
 
 export function ResultsList({
   matches,
@@ -107,23 +89,13 @@ export function ResultsList({
   onInspectCompromise,
   onComparePair,
 }: ResultsListProps) {
-  const [useValueSort, setUseValueSort] = useState(false);
   const [viewTab, setViewTab] = useState<ResultsViewTab>('all');
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [showStandaloneChart, setShowStandaloneChart] = useState(false);
 
-  const activeUiSort: UiSortMode = useValueSort
-    ? 'best_value'
-    : searchState.sortBy;
-
-  const handleSortSelect = (next: UiSortMode) => {
+  const handleSortSelect = (next: SortOption) => {
     setVisibleLimit(PAGE_SIZE);
-    if (next === 'best_value') {
-      setUseValueSort(true);
-    } else {
-      setUseValueSort(false);
-      onChangeSort(next);
-    }
+    onChangeSort(next);
   };
 
   const compareSet = useMemo(() => new Set(compareIds), [compareIds]);
@@ -201,23 +173,28 @@ export function ResultsList({
     return keys;
   }, [compromises]);
 
+  const topFulfilledCount = useMemo(() => {
+    let max = 0;
+    for (const m of matches) {
+      if (m.fulfilledCount > max) {
+        max = m.fulfilledCount;
+      }
+    }
+    return max;
+  }, [matches]);
+
   const displayedMatches = useMemo(() => {
     const source =
       viewTab === 'cheaper_compromises' ? cheaperCompromiseMatches : matches;
-    const filtered = onlyFavorites
+    return onlyFavorites
       ? source.filter((m) => favoriteIds.has(m.car.id))
       : source;
-    return useValueSort
-      ? sortByValueForMoney(filtered, searchState.criteria)
-      : filtered;
   }, [
     viewTab,
     cheaperCompromiseMatches,
     matches,
     onlyFavorites,
     favoriteIds,
-    useValueSort,
-    searchState.criteria,
   ]);
 
   // Permanently expand visibleLimit when jumping to a car beyond PAGE_SIZE (so it never vanishes after highlight clears!)
@@ -297,7 +274,7 @@ export function ResultsList({
 
             {hasCriteria && matches.length > 0 && viewTab === 'all' && (
               <span className="text-xs font-medium text-slate-500 tabular-nums">
-                (bedste opfylder {matches[0]?.fulfilledCount} af{' '}
+                (bedste opfylder {topFulfilledCount} af{' '}
                 {matches[0]?.totalCount})
               </span>
             )}
@@ -352,8 +329,8 @@ export function ResultsList({
                 <ArrowDownUp className="h-3.5 w-3.5 text-slate-500 shrink-0" strokeWidth={1.9} />
                 <span className="sr-only">Sortér resultater</span>
                 <select
-                  value={activeUiSort}
-                  onChange={(e) => handleSortSelect(e.target.value as UiSortMode)}
+                  value={searchState.sortBy}
+                  onChange={(e) => handleSortSelect(e.target.value as SortOption)}
                   className="bg-transparent pr-1 text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
                 >
                   {SORT_LABELS.map((opt) => (
@@ -579,6 +556,12 @@ export function ResultsList({
                 match={match}
                 marketMode={searchState.marketMode}
                 rank={viewTab === 'all' ? idx + 1 : undefined}
+                isTopMatch={
+                  viewTab === 'all' &&
+                  searchState.sortBy === 'best_match' &&
+                  idx === 0 &&
+                  match.totalCount > 0
+                }
                 isFavorite={favoriteIds.has(match.car.id)}
                 isCompared={compareSet.has(match.car.id)}
                 canAddCompare={canAddCompare}

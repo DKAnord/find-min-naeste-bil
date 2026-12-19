@@ -1420,8 +1420,24 @@ function compareBestMatch(a: MatchResult, b: MatchResult): number {
 export function sortMatchResults(
   results: readonly MatchResult[],
   sortBy: SortOption,
+  criteria?: readonly SelectedCriterion[],
 ): MatchResult[] {
   const copy = [...results];
+
+  if (sortBy === 'best_value') {
+    const scores = new Map<MatchResult, number>(
+      copy.map((item) => [item, computeValueScore(item, criteria)]),
+    );
+    copy.sort((a, b) => {
+      const scoreA = scores.get(a) ?? 0;
+      const scoreB = scores.get(b) ?? 0;
+      if (Math.abs(scoreB - scoreA) > 1e-6) {
+        return scoreB - scoreA;
+      }
+      return compareBestMatch(a, b);
+    });
+    return copy;
+  }
 
   copy.sort((a, b) => {
     switch (sortBy) {
@@ -1470,7 +1486,7 @@ export function matchCars(cars: readonly CarTrim[], state: SearchState): MatchRe
       passed.push(result);
     }
   }
-  return sortMatchResults(passed, state.sortBy);
+  return sortMatchResults(passed, state.sortBy, state.criteria);
 }
 
 /**
@@ -1524,7 +1540,7 @@ export function matchCarsDetailed(
     .sort((a, b) => b.failedCount - a.failedCount);
 
   return {
-    matches: sortMatchResults(passed, state.sortBy),
+    matches: sortMatchResults(passed, state.sortBy, state.criteria),
     allEligible: sortMatchResults(allEligible, 'best_match'),
     blockedByMustHave: blocked,
     blockingCriteria,

@@ -77,6 +77,20 @@ describe('urlCodec round-trip & formatting', () => {
     });
     expect(capacitorUrl).toBe('?navn=Ronni&m=used&c=heatPump');
   });
+
+  it('encodes and decodes sortBy: "best_value" cleanly', () => {
+    const state: SearchState = {
+      ...DEFAULT_SEARCH_STATE,
+      sortBy: 'best_value',
+      criteria: [{ criterionId: 'heatPump', value: true, mustHave: false }],
+    };
+
+    const encoded = encodeSearchState(state, { preserveName: null });
+    expect(encoded).toContain('s=best_value');
+
+    const decoded = decodeSearchState(`?${encoded}`);
+    expect(decoded.state.sortBy).toBe('best_value');
+  });
 });
 
 describe('urlCodec malformed input resilience', () => {
