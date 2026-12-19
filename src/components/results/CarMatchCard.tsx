@@ -50,6 +50,7 @@ export interface CarMatchCardProps {
   match: MatchResult;
   marketMode: MarketMode;
   rank?: number;
+  isTopMatch?: boolean;
   isFavorite: boolean;
   isCompared: boolean;
   canAddCompare: boolean;
@@ -139,6 +140,7 @@ export function CarMatchCard({
   match,
   marketMode,
   rank,
+  isTopMatch,
   isFavorite,
   isCompared,
   canAddCompare,
@@ -165,7 +167,8 @@ export function CarMatchCard({
     : match.criterionResults.slice(0, maxVisiblePills);
   const hiddenCount = Math.max(0, match.criterionResults.length - maxVisiblePills);
 
-  const isTopMatch = rank === 1 && match.totalCount > 0;
+  const showTopMatchBadge =
+    isTopMatch !== undefined ? isTopMatch : rank === 1 && match.totalCount > 0;
   const isSameCarTip =
     cardCompromise?.alternativeMatch.car.id === match.car.id;
   const droppedLabels = cardCompromise
@@ -257,7 +260,7 @@ export function CarMatchCard({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                {isTopMatch && (
+                {showTopMatchBadge && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#0B0F14] px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">
                     <Sparkles className="h-3 w-3 text-[#34D399]" strokeWidth={2.2} />
                     <span>Bedste match</span>

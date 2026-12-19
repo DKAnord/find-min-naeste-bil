@@ -606,6 +606,39 @@ describe('best_match price-inversion guard, computeValueScore & sorting', () => 
     expect(scoreElroq).toBeGreaterThan(scoreAygo);
   });
 
+  it('supports sortBy: "best_value" in matchCars and matchCarsDetailed while keeping allEligible sorted by best_match', () => {
+    const elroq = makeCar({
+      id: 'elroq-value',
+      priceNewDkk: 320000,
+      trunkLiters: 470,
+      isofixCount: 3,
+      seats: 5,
+    });
+    const aygoX = makeCar({
+      id: 'aygo-x-value',
+      priceNewDkk: 179000,
+      trunkLiters: 231,
+      isofixCount: 2,
+      seats: 4,
+    });
+    const state = makeState({
+      sortBy: 'best_value',
+      criteria: [
+        { criterionId: 'trunkLiters', value: 500, mustHave: false },
+        { criterionId: 'isofixCount', value: 3, mustHave: false },
+        { criterionId: 'seats', value: 5, mustHave: false },
+        { criterionId: 'heatPump', value: true, mustHave: false },
+      ],
+    });
+
+    const ranked = matchCars([aygoX, elroq], state);
+    expect(ranked.map((r) => r.car.id)).toEqual(['elroq-value', 'aygo-x-value']);
+
+    const detailed = matchCarsDetailed([aygoX, elroq], state);
+    expect(detailed.matches.map((r) => r.car.id)).toEqual(['elroq-value', 'aygo-x-value']);
+    expect(detailed.allEligible[0]?.car.id).toBe('elroq-value');
+  });
+
   it('reports blockingCriteria in matchCarsDetailed when mustHave eliminates cars', () => {
     const carA = makeCar({ id: 'a', towWeightKg: 1000 });
     const carB = makeCar({ id: 'b', towWeightKg: 1500 });

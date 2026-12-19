@@ -122,6 +122,7 @@ export type PriceBasis = 'new' | 'used';
 export type SortOption =
   | 'best_match'
   | 'lowest_price'
+  | 'best_value'
   | 'highest_range'
   | 'largest_trunk'
   | 'highest_tow';
