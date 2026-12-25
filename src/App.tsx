@@ -1,25 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CompareDrawer } from './components/compare/CompareDrawer';
 import { CompareModal } from './components/compare/CompareModal';
-import {
-  CriteriaBuilder,
-  MobileCriteriaDrawer,
-} from './components/criteria';
+import { CriteriaBuilder, MobileCriteriaDrawer } from './components/criteria';
 import { HeaderHero } from './components/layout/HeaderHero';
+import { UndoToast } from './components/layout/UndoToast';
 import { CarDetailModal } from './components/results/CarDetailModal';
 import { ResultsList } from './components/results/ResultsList';
 import { SmartCompromiseBanner } from './components/results/SmartCompromiseBanner';
 import { getAppTitle } from './config/appConfig';
 import { ALL_CARS } from './data/cars';
 import { DEFAULT_SEARCH_STATE } from './data/criteria';
+import { buildShareableUrl, formatDroppedListDa } from './engine';
 import {
-  buildShareableUrl,
-  decodeSearchStateFromParams,
-  findCompromiseForMatch,
-  findTopCompromises,
-  matchCarsDetailed,
-  syncSearchStateToUrl,
-} from './engine';
+  loadFavoritesFromStorage,
+  loadInitialUrlState,
+  MAX_COMPARE_CARS,
+  useAppPersistence,
+  useCarMatchDerivations,
+} from './hooks/useAppPersistence';
 import type {
   CompromiseSuggestion,
   CriterionId,
@@ -27,96 +25,33 @@ import type {
   MatchResult,
   PresetDefinition,
   SearchState,
+  SelectedCriterion,
   SortOption,
 } from './types/criteria';
 
-const FAVORITES_STORAGE_KEY = 'find-min-naeste-bil:favorites:v1';
-const MAX_COMPARE_CARS = 3;
-
-const VALID_CAR_IDS = new Set(ALL_CARS.map((car) => car.id));
-
-function loadInitialUrlState(): {
-  searchState: SearchState;
-  compareIds: string[];
-} {
-  if (typeof window === 'undefined') {
-    return {
-      searchState: { ...DEFAULT_SEARCH_STATE, criteria: [] },
-      compareIds: [],
-    };
-  }
-  const decoded = decodeSearchStateFromParams(window.location.search);
-  const validCompareIds = decoded.compareIds.filter((id) =>
-    VALID_CAR_IDS.has(id),
-  );
-  return {
-    searchState: decoded.state,
-    compareIds: validCompareIds,
-  };
-}
-
-function loadFavoritesFromStorage(): Set<string> {
-  if (typeof window === 'undefined') {
-    return new Set();
-  }
-  try {
-    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-    if (!raw) return new Set();
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return new Set();
-    return new Set(
-      parsed.filter(
-        (id): id is string =>
-          typeof id === 'string' && VALID_CAR_IDS.has(id),
-      ),
-    );
-  } catch {
-    return new Set();
-  }
+interface DroppedUndoSnapshot {
+  removed: Array<{ item: SelectedCriterion; index: number }>;
+  messageDa: string;
 }
 
 export function App() {
   const initial = useMemo(() => loadInitialUrlState(), []);
 
-  const [searchState, setSearchState] = useState<SearchState>(
-    initial.searchState,
-  );
+  const [searchState, setSearchState] = useState<SearchState>(initial.searchState);
   const [compareIds, setCompareIds] = useState<string[]>(initial.compareIds);
-  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() =>
-    loadFavoritesFromStorage(),
-  );
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => loadFavoritesFromStorage());
   const [showCompromises, setShowCompromises] = useState(true);
   const [onlyFavorites, setOnlyFavorites] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
-  const [activeDetailMatch, setActiveDetailMatch] =
-    useState<MatchResult | null>(null);
+  const [activeDetailMatch, setActiveDetailMatch] = useState<MatchResult | null>(null);
   const [highlightedCarId, setHighlightedCarId] = useState<string | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<DroppedUndoSnapshot | null>(null);
 
   const highlightTimerRef = useRef<number | null>(null);
   const appTitle = getAppTitle();
 
-  // Keep document.title synced with personalized title ("Find Ronni's næste bil" by default)
-  useEffect(() => {
-    document.title = appTitle;
-  }, [appTitle]);
-
-  // Keep URL query string synced cleanly without reload (preserving ?navn=...)
-  useEffect(() => {
-    syncSearchStateToUrl(searchState, { compareIds });
-  }, [searchState, compareIds]);
-
-  // Persist favorites locally
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        FAVORITES_STORAGE_KEY,
-        JSON.stringify(Array.from(favoriteIds)),
-      );
-    } catch {
-      // Ignore storage quota or private-mode restrictions
-    }
-  }, [favoriteIds]);
+  useAppPersistence(appTitle, searchState, compareIds, favoriteIds);
 
   useEffect(() => {
     return () => {
@@ -126,85 +61,21 @@ export function App() {
     };
   }, []);
 
-  // Core matching engine evaluation
-  const matchOutput = useMemo(
-    () => matchCarsDetailed(ALL_CARS, searchState),
-    [searchState],
+  const {
+    matchOutput,
+    compromises,
+    cardCompromiseMap,
+    compareMatches,
+    resolvedDetailMatch,
+    mustHaveCount,
+    activeFavoritesInMode,
+  } = useCarMatchDerivations(
+    searchState,
+    showCompromises,
+    compareIds,
+    favoriteIds,
+    activeDetailMatch,
   );
-
-  // Lookup map across all eligible matches (for compare modal & detail sync)
-  const matchById = useMemo(() => {
-    const map = new Map<string, MatchResult>();
-    for (const m of matchOutput.allEligible) {
-      map.set(m.car.id, m);
-    }
-    return map;
-  }, [matchOutput.allEligible]);
-
-  // Top Pareto Smart Compromises (passes criteria for gap-awareness & maxPriceDkk re-evaluation)
-  const compromises = useMemo(() => {
-    if (!showCompromises) return [];
-    return findTopCompromises(matchOutput.matches, {
-      compromiseMinSavingsPct: searchState.compromiseMinSavingsPct,
-      maxCompromiseDrop: searchState.maxCompromiseDrop,
-      maxResults: 3,
-      criteria: searchState.criteria,
-    });
-  }, [
-    showCompromises,
-    matchOutput.matches,
-    searchState.compromiseMinSavingsPct,
-    searchState.maxCompromiseDrop,
-    searchState.criteria,
-  ]);
-
-  // Per-card inline smart compromise tips for the top 3 matching cars
-  const cardCompromiseMap = useMemo(() => {
-    const map = new Map<string, CompromiseSuggestion>();
-    if (!showCompromises || searchState.criteria.length < 2) {
-      return map;
-    }
-    const topThree = matchOutput.matches.slice(0, 3);
-    for (const match of topThree) {
-      const tip = findCompromiseForMatch(match, matchOutput.matches, {
-        compromiseMinSavingsPct: searchState.compromiseMinSavingsPct,
-        maxCompromiseDrop: searchState.maxCompromiseDrop,
-        criteria: searchState.criteria,
-      });
-      if (tip) {
-        map.set(match.car.id, tip);
-      }
-    }
-    return map;
-  }, [
-    showCompromises,
-    searchState.criteria,
-    searchState.compromiseMinSavingsPct,
-    searchState.maxCompromiseDrop,
-    matchOutput.matches,
-  ]);
-
-  // Resolve pinned compare cars against current evaluation
-  const compareMatches = useMemo(() => {
-    const resolved: MatchResult[] = [];
-    for (const id of compareIds) {
-      const m = matchById.get(id);
-      if (m) resolved.push(m);
-    }
-    return resolved;
-  }, [compareIds, matchById]);
-
-  // Keep detail modal synced if user tweaks criteria while viewing a car
-  const resolvedDetailMatch = useMemo(() => {
-    if (!activeDetailMatch) return null;
-    // If this was a synthetic same-car option-drop compromise preview, keep it as-is
-    const live = matchById.get(activeDetailMatch.car.id);
-    if (!live) return activeDetailMatch;
-    if (live.effectivePriceDkk !== activeDetailMatch.effectivePriceDkk) {
-      return activeDetailMatch;
-    }
-    return live;
-  }, [activeDetailMatch, matchById]);
 
   const handleMarketModeChange = useCallback((marketMode: MarketMode) => {
     setSearchState((prev) => ({ ...prev, marketMode }));
@@ -215,6 +86,7 @@ export function App() {
   }, []);
 
   const handleResetCriteria = useCallback(() => {
+    setUndoSnapshot(null);
     setSearchState((prev) => ({
       ...prev,
       criteria: [],
@@ -225,6 +97,7 @@ export function App() {
 
   const handleApplyPreset = useCallback(
     (nextState: SearchState, _preset: PresetDefinition) => {
+      setUndoSnapshot(null);
       setSearchState(nextState);
       setOnlyFavorites(false);
     },
@@ -240,34 +113,60 @@ export function App() {
     }));
   }, []);
 
-  const handleDropCriteria = useCallback((criteriaIds: CriterionId[]) => {
-    const dropSet = new Set(criteriaIds);
-    setSearchState((prev) => ({
-      ...prev,
-      criteria: prev.criteria.filter((c) => !dropSet.has(c.criterionId)),
-    }));
-  }, []);
+  const handleDropCriteria = useCallback(
+    (criteriaIds: CriterionId[]) => {
+      const dropSet = new Set(criteriaIds);
+      const removed: Array<{ item: SelectedCriterion; index: number }> = [];
+      searchState.criteria.forEach((c, index) => {
+        if (dropSet.has(c.criterionId)) {
+          removed.push({ item: c, index });
+        }
+      });
+      if (removed.length === 0) return;
+
+      const labelDa = formatDroppedListDa(removed.map((r) => r.item.criterionId));
+      setUndoSnapshot({
+        removed,
+        messageDa: `Fjernede ${labelDa} fra dine kriterier`,
+      });
+      setSearchState((prev) => ({
+        ...prev,
+        criteria: prev.criteria.filter((c) => !dropSet.has(c.criterionId)),
+      }));
+    },
+    [searchState.criteria],
+  );
+
+  const handleUndoDropCriteria = useCallback(() => {
+    if (!undoSnapshot) return;
+    const toRestore = undoSnapshot.removed;
+    setUndoSnapshot(null);
+    setSearchState((prev) => {
+      const existingIds = new Set(prev.criteria.map((c) => c.criterionId));
+      const next = [...prev.criteria];
+      for (const { item, index } of [...toRestore].sort((a, b) => a.index - b.index)) {
+        if (existingIds.has(item.criterionId)) continue;
+        const insertAt = Math.min(Math.max(0, index), next.length);
+        next.splice(insertAt, 0, item);
+        existingIds.add(item.criterionId);
+      }
+      return { ...prev, criteria: next };
+    });
+  }, [undoSnapshot]);
 
   const handleToggleFavorite = useCallback((carId: string) => {
     setFavoriteIds((prev) => {
       const next = new Set(prev);
-      if (next.has(carId)) {
-        next.delete(carId);
-      } else {
-        next.add(carId);
-      }
+      if (next.has(carId)) next.delete(carId);
+      else next.add(carId);
       return next;
     });
   }, []);
 
   const handleToggleCompare = useCallback((carId: string) => {
     setCompareIds((prev) => {
-      if (prev.includes(carId)) {
-        return prev.filter((id) => id !== carId);
-      }
-      if (prev.length >= MAX_COMPARE_CARS) {
-        return prev;
-      }
+      if (prev.includes(carId)) return prev.filter((id) => id !== carId);
+      if (prev.length >= MAX_COMPARE_CARS) return prev;
       return [...prev, carId];
     });
   }, []);
@@ -275,9 +174,7 @@ export function App() {
   const handleRemoveCompare = useCallback((carId: string) => {
     setCompareIds((prev) => {
       const next = prev.filter((id) => id !== carId);
-      if (next.length === 0) {
-        setCompareModalOpen(false);
-      }
+      if (next.length === 0) setCompareModalOpen(false);
       return next;
     });
   }, []);
@@ -287,17 +184,11 @@ export function App() {
     setCompareModalOpen(false);
   }, []);
 
-  const handleComparePair = useCallback(
-    (baseCarId: string, altCarId: string) => {
-      const next = Array.from(new Set([baseCarId, altCarId])).slice(
-        0,
-        MAX_COMPARE_CARS,
-      );
-      setCompareIds(next);
-      setCompareModalOpen(true);
-    },
-    [],
-  );
+  const handleComparePair = useCallback((baseCarId: string, altCarId: string) => {
+    const next = Array.from(new Set([baseCarId, altCarId])).slice(0, MAX_COMPARE_CARS);
+    setCompareIds(next);
+    setCompareModalOpen(true);
+  }, []);
 
   const handleJumpToCar = useCallback(
     (carId: string) => {
@@ -315,34 +206,17 @@ export function App() {
     [onlyFavorites, favoriteIds],
   );
 
-  const handleInspectCompromise = useCallback(
-    (compromise: CompromiseSuggestion) => {
-      setActiveDetailMatch(compromise.alternativeMatch);
-    },
-    [],
-  );
+  const handleInspectCompromise = useCallback((compromise: CompromiseSuggestion) => {
+    setActiveDetailMatch(compromise.alternativeMatch);
+  }, []);
 
   const getShareUrl = useCallback(
     () => buildShareableUrl(searchState, { compareIds }),
     [searchState, compareIds],
   );
 
-  const mustHaveCount = useMemo(
-    () => searchState.criteria.filter((c) => c.mustHave).length,
-    [searchState.criteria],
-  );
-
-  const activeFavoritesInMode = useMemo(() => {
-    let count = 0;
-    for (const id of favoriteIds) {
-      if (matchById.has(id)) count += 1;
-    }
-    return count;
-  }, [favoriteIds, matchById]);
-
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-[#0F172A] flex flex-col">
-      {/* Bespoke Scandinavian Showroom Header + Sticky Sub-Header */}
       <HeaderHero
         marketMode={searchState.marketMode}
         onMarketModeChange={handleMarketModeChange}
@@ -360,10 +234,8 @@ export function App() {
         onOpenMobileCriteria={() => setMobileDrawerOpen(true)}
       />
 
-      {/* Main 2-Column Responsive Workspace */}
       <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 pb-28 lg:pb-24">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-          {/* Desktop Sticky Criteria Sidebar */}
           <aside
             aria-label="Kriterie-panel"
             className="hidden lg:block sticky top-[68px] max-h-[calc(100vh-84px)] overflow-y-auto showroom-scrollbar rounded-[18px] border border-slate-200/90 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
@@ -379,7 +251,6 @@ export function App() {
             />
           </aside>
 
-          {/* Right Content Column: Smart Kompromis Showcase + Ranked Results */}
           <div className="min-w-0 space-y-5">
             {showCompromises && compromises.length > 0 && (
               <SmartCompromiseBanner
@@ -407,6 +278,7 @@ export function App() {
               compareIds={compareIds}
               highlightedCarId={highlightedCarId}
               onlyFavorites={onlyFavorites}
+              showCompromises={showCompromises}
               onToggleOnlyFavorites={() => setOnlyFavorites((v) => !v)}
               onChangeSort={handleSortChange}
               onApplyPreset={handleApplyPreset}
@@ -418,19 +290,18 @@ export function App() {
               onSelectCarFromChart={handleJumpToCar}
               onInspectCompromise={handleInspectCompromise}
               onComparePair={handleComparePair}
+              onDropCriteria={handleDropCriteria}
               onOpenMobileFilters={() => setMobileDrawerOpen(true)}
             />
           </div>
         </div>
       </main>
 
-      {/* Subtle Editorial Footer */}
       <footer className="border-t border-border-subtle bg-surface/70 py-5 pb-24 lg:pb-6">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-1.5 px-4 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
-            Vejledende danske 2025/2026-priser inkl. registreringsafgift. Tjek
-            altid aktuelle kampagner og udstyrspakker på Bilbasen, Biltorvet
-            eller hos importøren.
+            Vejledende danske 2025/2026-priser inkl. registreringsafgift. Tjek altid aktuelle
+            kampagner og udstyrspakker på Bilbasen, Biltorvet eller hos importøren.
           </p>
           <p className="shrink-0 tabular-nums">
             {ALL_CARS.length} danske bilvarianter · 100 % lokal i browseren
@@ -438,7 +309,6 @@ export function App() {
         </div>
       </footer>
 
-      {/* Mobile Slide-Up Criteria Sheet + Floating Mobile CTA Bar */}
       <MobileCriteriaDrawer
         isOpen={mobileDrawerOpen}
         onOpen={() => setMobileDrawerOpen(true)}
@@ -453,7 +323,6 @@ export function App() {
         onOpenCompare={() => setCompareModalOpen(true)}
       />
 
-      {/* Floating Bottom Comparison Tray (desktop & tablet; mobile uses compact bottom pill) */}
       <div className="hidden lg:block">
         <CompareDrawer
           items={compareMatches}
@@ -464,27 +333,26 @@ export function App() {
         />
       </div>
 
-      {/* Car Detail Slide-Over Modal */}
+      <UndoToast
+        messageDa={undoSnapshot?.messageDa ?? null}
+        onUndo={handleUndoDropCriteria}
+        onDismiss={() => setUndoSnapshot(null)}
+      />
+
       <CarDetailModal
         match={resolvedDetailMatch}
         marketMode={searchState.marketMode}
-        isFavorite={
-          resolvedDetailMatch
-            ? favoriteIds.has(resolvedDetailMatch.car.id)
-            : false
-        }
-        isCompared={
-          resolvedDetailMatch
-            ? compareIds.includes(resolvedDetailMatch.car.id)
-            : false
-        }
+        selectedCriteria={searchState.criteria}
+        isFavorite={resolvedDetailMatch ? favoriteIds.has(resolvedDetailMatch.car.id) : false}
+        isCompared={resolvedDetailMatch ? compareIds.includes(resolvedDetailMatch.car.id) : false}
         canAddCompare={compareIds.length < MAX_COMPARE_CARS}
         onClose={() => setActiveDetailMatch(null)}
         onToggleFavorite={handleToggleFavorite}
         onToggleCompare={handleToggleCompare}
+        onDropCriteria={handleDropCriteria}
+        onInspectAlternative={setActiveDetailMatch}
       />
 
-      {/* Side-by-Side Comparison Modal */}
       <CompareModal
         open={compareModalOpen}
         items={compareMatches}
