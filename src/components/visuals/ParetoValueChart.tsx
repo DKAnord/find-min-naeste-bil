@@ -1,5 +1,20 @@
 import { useId, useMemo, useState } from 'react';
 import type { CompromiseSuggestion, MatchResult } from '../../types/criteria';
+import {
+  PAD,
+  PLOT_H,
+  PLOT_W,
+  VIEW_H,
+  VIEW_W,
+  buildParetoChartModel,
+  computeParetoConnector,
+  formatDkkCompact,
+} from './paretoChartModel';
+import {
+  ParetoChartHeader,
+  ParetoChartTooltip,
+  ParetoPointMarker,
+} from './ParetoChartParts';
 import './visuals.css';
 
 export type ParetoValueChartTheme = 'obsidian' | 'light';
@@ -24,54 +39,6 @@ export interface ParetoValueChartProps {
   className?: string;
 }
 
-interface PlottedPoint {
-  plotKey: string;
-  match: MatchResult;
-  x: number;
-  y: number;
-  xPct: number;
-  yPct: number;
-  isBase: boolean;
-  isTopMatch: boolean;
-  isPareto: boolean;
-  compromise?: CompromiseSuggestion;
-}
-
-const VIEW_W = 580;
-const VIEW_H = 248;
-const PAD = { top: 30, right: 20, bottom: 42, left: 48 };
-const PLOT_W = VIEW_W - PAD.left - PAD.right;
-const PLOT_H = VIEW_H - PAD.top - PAD.bottom;
-const PLOT_INNER_Y_PAD = 16;
-
-function formatDkkFull(amount: number): string {
-  return `${new Intl.NumberFormat('da-DK', {
-    maximumFractionDigits: 0,
-  }).format(Math.round(amount))} kr.`;
-}
-
-function formatDkkCompact(amount: number): string {
-  const thousands = Math.round(amount / 1000);
-  return `${new Intl.NumberFormat('da-DK').format(thousands)} t.kr.`;
-}
-
-function computeNicePriceTicks(minPrice: number, maxPrice: number): number[] {
-  const span = Math.max(1, maxPrice - minPrice);
-  const rawStep = span / 4;
-  const niceSteps = [10_000, 20_000, 25_000, 50_000, 75_000, 100_000, 150_000, 200_000];
-  const step = niceSteps.find((s) => s >= rawStep) ?? 250_000;
-
-  const start = Math.ceil(minPrice / step) * step;
-  const ticks: number[] = [];
-  for (let v = start; v <= maxPrice; v += step) {
-    ticks.push(v);
-  }
-  if (ticks.length < 2) {
-    return [minPrice, Math.round((minPrice + maxPrice) / 2), maxPrice];
-  }
-  return ticks;
-}
-
 /**
  * V2 Awwwards Interactive "Pris vs. Kriterier" Pareto Value Frontier chart.
  * Plots top matches by Effective Price (DKK) vs. Fulfilled Criteria (X/N),
@@ -94,226 +61,16 @@ export function ParetoValueChart({
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const isDark = theme === 'obsidian';
 
-  const chartModel = useMemo(() => {
-    const validMatches = matches.filter(
-      (m) => Number.isFinite(m.effectivePriceDkk) && m.totalCount > 0,
-    );
-    if (validMatches.length < 2) return null;
-
-    const totalCriteria = validMatches[0]?.totalCount ?? 0;
-    if (totalCriteria <= 0) return null;
-
-    interface PlotEntry {
-      plotKey: string;
-      match: MatchResult;
-      isBase: boolean;
-      compromise?: CompromiseSuggestion;
-    }
-
-    const entries = new Map<string, PlotEntry>();
-    const topCompromise = compromises[0];
-    const baseKey = topCompromise ? topCompromise.baseMatch.car.id : null;
-    let topAltKey: string | null = null;
-
-    if (topCompromise && baseKey) {
-      entries.set(baseKey, {
-        plotKey: baseKey,
-        match: topCompromise.baseMatch,
-        isBase: true,
-      });
-    }
-
-    for (const c of compromises) {
-      const sameCarAsBase = baseKey !== null && c.alternativeMatch.car.id === baseKey;
-      const altKey = sameCarAsBase
-        ? `${c.alternativeMatch.car.id}::optdrop::${c.alternativeMatch.fulfilledCount}::${Math.round(c.alternativeMatch.effectivePriceDkk)}`
-        : c.alternativeMatch.car.id;
-
-      if (c === topCompromise) {
-        topAltKey = altKey;
-      }
-
-      if (!entries.has(altKey)) {
-        entries.set(altKey, {
-          plotKey: altKey,
-          match: c.alternativeMatch,
-          isBase: false,
-          compromise: c,
-        });
-      }
-    }
-
-    // Always include true global Pareto-optimal frontier cars across ALL matches
-    // (so cheaper 4/5 cars below PAGE_SIZE=24 are never omitted from the value frontier!)
-    const globalPriceSorted = [...validMatches].sort((a, b) => {
-      if (a.effectivePriceDkk !== b.effectivePriceDkk) {
-        return a.effectivePriceDkk - b.effectivePriceDkk;
-      }
-      return b.fulfilledCount - a.fulfilledCount;
-    });
-    let globalBestFulfilled = -1;
-    for (const m of globalPriceSorted) {
-      if (m.fulfilledCount > globalBestFulfilled) {
-        globalBestFulfilled = m.fulfilledCount;
-        if (!entries.has(m.car.id)) {
-          entries.set(m.car.id, {
-            plotKey: m.car.id,
-            match: m,
-            isBase: false,
-          });
-        }
-      }
-    }
-
-    for (const m of validMatches) {
-      if (entries.size >= maxPoints) break;
-      if (!entries.has(m.car.id)) {
-        entries.set(m.car.id, {
-          plotKey: m.car.id,
-          match: m,
-          isBase: false,
-        });
-      }
-    }
-
-    const subset = Array.from(entries.values());
-    if (subset.length < 2) return null;
-
-    const prices = subset.map((e) => e.match.effectivePriceDkk);
-    const rawMinPrice = Math.min(...prices);
-    const rawMaxPrice = Math.max(...prices);
-    const priceSpan = rawMaxPrice - rawMinPrice;
-    const padPrice = priceSpan > 0 ? Math.max(12_000, priceSpan * 0.08) : 25_000;
-    const minPrice = Math.max(0, Math.floor((rawMinPrice - padPrice) / 5000) * 5000);
-    const maxPrice = Math.ceil((rawMaxPrice + padPrice) / 5000) * 5000;
-
-    const fulfilledValues = subset.map((e) => e.match.fulfilledCount);
-    const maxFulfilled = Math.max(...fulfilledValues);
-    const minFulfilledRaw = Math.min(...fulfilledValues);
-    // Skip empty bottom rows so charts with only 7/8 & 8/8 cars don't waste 50% vertical space
-    const minY =
-      minFulfilledRaw === maxFulfilled
-        ? Math.max(0, minFulfilledRaw - 1)
-        : minFulfilledRaw;
-    const maxY = maxFulfilled;
-    const ySpan = Math.max(1, maxY - minY);
-
-    const usablePlotH = Math.max(40, PLOT_H - PLOT_INNER_Y_PAD * 2);
-    const toX = (price: number) =>
-      PAD.left + ((price - minPrice) / Math.max(1, maxPrice - minPrice)) * PLOT_W;
-    const toY = (fulfilled: number) =>
-      PAD.top +
-      PLOT_INNER_Y_PAD +
-      usablePlotH -
-      ((fulfilled - minY) / ySpan) * usablePlotH;
-
-    // True Pareto frontier (non-dominated points sweeping cheapest -> priciest)
-    const sortedForPareto = [...subset].sort((a, b) => {
-      if (a.match.effectivePriceDkk !== b.match.effectivePriceDkk) {
-        return a.match.effectivePriceDkk - b.match.effectivePriceDkk;
-      }
-      return b.match.fulfilledCount - a.match.fulfilledCount;
-    });
-
-    const paretoEntries: PlotEntry[] = [];
-    let bestFulfilledSoFar = -1;
-    for (const entry of sortedForPareto) {
-      if (entry.match.fulfilledCount > bestFulfilledSoFar) {
-        paretoEntries.push(entry);
-        bestFulfilledSoFar = entry.match.fulfilledCount;
-      }
-    }
-    const paretoKeys = new Set(paretoEntries.map((e) => e.plotKey));
-
-    // Deterministic gentle de-overlap for cars sharing identical (x, y) buckets
-    const bucketCounts = new Map<string, number>();
-    const points: PlottedPoint[] = subset.map((entry) => {
-      const m = entry.match;
-      const rawX = toX(m.effectivePriceDkk);
-      const rawY = toY(m.fulfilledCount);
-      const bucketKey = `${Math.round(rawX / 8)}:${m.fulfilledCount}`;
-      const seen = bucketCounts.get(bucketKey) ?? 0;
-      bucketCounts.set(bucketKey, seen + 1);
-
-      const jitterOffsets: ReadonlyArray<readonly [number, number]> = [
-        [0, 0],
-        [4.5, -4],
-        [-4.5, 4],
-        [6, 3.5],
-        [-6, -3.5],
-      ];
-      const offset = jitterOffsets[seen % jitterOffsets.length] ?? [0, 0];
-      const x = Math.max(PAD.left + 6, Math.min(VIEW_W - PAD.right - 6, rawX + offset[0]));
-      const y = Math.max(PAD.top + 6, Math.min(VIEW_H - PAD.bottom - 6, rawY + offset[1]));
-
-      return {
-        plotKey: entry.plotKey,
-        match: m,
-        x,
-        y,
-        xPct: (x / VIEW_W) * 100,
-        yPct: (y / VIEW_H) * 100,
-        isBase: entry.isBase,
-        isTopMatch: m.fulfilledCount === maxFulfilled,
-        isPareto: paretoKeys.has(entry.plotKey),
-        compromise: entry.compromise,
-      };
-    });
-
-    points.sort((a, b) => {
-      const rank = (p: PlottedPoint) =>
-        p.compromise ? 3 : p.isBase ? 4 : p.isPareto ? 2 : 1;
-      return rank(a) - rank(b);
-    });
-
-    const pointByKey = new Map(points.map((p) => [p.plotKey, p]));
-    const frontierPoints = paretoEntries
-      .map((e) => pointByKey.get(e.plotKey))
-      .filter((p): p is PlottedPoint => p !== undefined);
-
-    const frontierPath =
-      frontierPoints.length >= 2
-        ? frontierPoints
-            .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-            .join(' ')
-        : null;
-
-    const basePoint = baseKey ? pointByKey.get(baseKey) : undefined;
-    const altPoint = topAltKey ? pointByKey.get(topAltKey) : undefined;
-
-    const thresholdPrice = topCompromise
-      ? topCompromise.baseMatch.effectivePriceDkk * (1 - compromiseMinSavingsPct / 100)
-      : null;
-    const thresholdX =
-      thresholdPrice !== null
-        ? Math.max(PAD.left, Math.min(VIEW_W - PAD.right, toX(thresholdPrice)))
-        : null;
-
-    const yTicks: number[] = [];
-    const yStep = ySpan > 6 ? Math.ceil(ySpan / 5) : 1;
-    for (let v = minY; v <= maxY; v += yStep) {
-      yTicks.push(v);
-    }
-    if (yTicks[yTicks.length - 1] !== maxY) {
-      yTicks.push(maxY);
-    }
-
-    const xTicks = computeNicePriceTicks(minPrice, maxPrice);
-
-    return {
-      points,
-      totalCriteria,
-      frontierPath,
-      basePoint,
-      altPoint,
-      topCompromise,
-      thresholdX,
-      xTicks,
-      yTicks,
-      toX,
-      toY,
-    };
-  }, [matches, compromises, compromiseMinSavingsPct, maxPoints]);
+  const chartModel = useMemo(
+    () =>
+      buildParetoChartModel(
+        matches,
+        compromises,
+        compromiseMinSavingsPct,
+        maxPoints,
+      ),
+    [matches, compromises, compromiseMinSavingsPct, maxPoints],
+  );
 
   if (!chartModel) {
     return null;
@@ -327,32 +84,10 @@ export function ParetoValueChart({
 
   const sweetZoneGradId = `pareto-sweet-${uid}`;
   const arrowMarkerId = `pareto-arrow-${uid}`;
-
-  // Curved connector from base match to top compromise alternative (guarded against self-pointing/tiny arrows)
-  let connectorPath: string | null = null;
-  let connectorMid: { x: number; y: number } | null = null;
-  if (
-    chartModel.basePoint &&
-    chartModel.altPoint &&
-    chartModel.basePoint.plotKey !== chartModel.altPoint.plotKey
-  ) {
-    const bx = chartModel.basePoint.x;
-    const by = chartModel.basePoint.y;
-    const ax = chartModel.altPoint.x;
-    const ay = chartModel.altPoint.y;
-    const dist = Math.hypot(bx - ax, by - ay);
-    if (dist >= 12) {
-      const cx = (bx + ax) / 2;
-      const cy = Math.max(PAD.top + 8, Math.min(by, ay) - 22);
-      connectorPath = `M ${bx.toFixed(1)} ${by.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${ax.toFixed(1)} ${ay.toFixed(1)}`;
-      const rawMidX = 0.25 * bx + 0.5 * cx + 0.25 * ax;
-      const rawMidY = 0.25 * by + 0.5 * cy + 0.25 * ay - 8;
-      connectorMid = {
-        x: Math.max(PAD.left + 60, Math.min(VIEW_W - PAD.right - 60, rawMidX)),
-        y: Math.max(PAD.top + 16, Math.min(VIEW_H - PAD.bottom - 14, rawMidY)),
-      };
-    }
-  }
+  const { connectorPath, connectorMid } = computeParetoConnector(
+    chartModel.basePoint,
+    chartModel.altPoint,
+  );
 
   return (
     <section
@@ -363,54 +98,12 @@ export function ParetoValueChart({
           : 'border-border-subtle bg-surface text-ink shadow-[var(--shadow-card)]'
       } ${className}`.trim()}
     >
-      {/* Header & concise telemetry legend */}
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2
-            className={`text-[15px] font-semibold tracking-[-0.015em] ${
-              isDark ? 'text-white' : 'text-ink'
-            }`}
-          >
-            {title}
-          </h2>
-          <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-ink-muted'}`}>
-            Øverst til venstre giver flest opfyldte kriterier til laveste pris — klik på en bil for at hoppe til den.
-          </p>
-        </div>
-
-        <div
-          className={`flex flex-wrap items-center gap-3 text-[11px] font-medium ${
-            isDark ? 'text-slate-300' : 'text-ink-secondary'
-          }`}
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className={`h-2.5 w-2.5 rounded-full ${
-                isDark ? 'bg-[#10B981]' : 'bg-spruce-700'
-              }`}
-            />
-            Bedste match
-          </span>
-          {chartModel.topCompromise && (
-            <span
-              className={`inline-flex items-center gap-1.5 ${
-                isDark ? 'text-[#FF854F]' : 'text-[#C2410C]'
-              }`}
-            >
-              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5A1F] ring-2 ring-[#F59E0B]/45" />
-              Smart kompromis (-{compromiseMinSavingsPct} %)
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              className={`h-0.5 w-3.5 rounded-full ${
-                isDark ? 'bg-[#10B981]/80' : 'bg-spruce-600/65'
-              }`}
-            />
-            Værdi-front
-          </span>
-        </div>
-      </div>
+      <ParetoChartHeader
+        title={title}
+        isDark={isDark}
+        hasTopCompromise={Boolean(chartModel.topCompromise)}
+        compromiseMinSavingsPct={compromiseMinSavingsPct}
+      />
 
       {/* Responsive SVG plot + non-clipped anchored tooltip overlay */}
       <div className="relative w-full">
@@ -637,168 +330,25 @@ export function ParetoValueChart({
           )}
 
           {/* Interactive Car Points */}
-          {chartModel.points.map((point) => {
-            const car = point.match.car;
-            const isSelected = selectedCarId === car.id && !hoveredKey;
-            const isHovered = hoveredKey === point.plotKey;
-            const isCompromise = Boolean(point.compromise);
-
-            let fill = isDark ? '#64748B' : '#7C8E87';
-            let stroke = isDark ? '#0D1219' : '#FFFFFF';
-            let radius = 5.5;
-
-            if (isCompromise) {
-              fill = '#FF5A1F';
-              stroke = isDark ? '#FFF7ED' : '#FFFFFF';
-              radius = 7.2;
-            } else if (point.isBase || point.isTopMatch) {
-              fill = isDark ? '#10B981' : '#059669';
-              stroke = isDark ? '#0D1219' : '#FFFFFF';
-              radius = point.isBase ? 7.4 : 6.5;
-            } else if (point.isPareto) {
-              fill = isDark ? '#14B8A6' : '#0F766E';
-              stroke = isDark ? '#0D1219' : '#FFFFFF';
-              radius = 6;
-            }
-
-            const carLabel = `${car.brand} ${car.model} ${car.trim}, ${formatDkkFull(point.match.effectivePriceDkk)}, ${point.match.fulfilledCount} af ${point.match.totalCount} kriterier`;
-
-            return (
-              <g
-                key={point.plotKey}
-                role="button"
-                tabIndex={0}
-                aria-label={carLabel}
-                className="pareto-point-hit cursor-pointer outline-none"
-                onMouseEnter={() => setHoveredKey(point.plotKey)}
-                onMouseLeave={() =>
-                  setHoveredKey((prev) => (prev === point.plotKey ? null : prev))
-                }
-                onFocus={() => setHoveredKey(point.plotKey)}
-                onBlur={() =>
-                  setHoveredKey((prev) => (prev === point.plotKey ? null : prev))
-                }
-                onClick={() => onSelectCar?.(car.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectCar?.(car.id);
-                  }
-                }}
-              >
-                {/* Generous invisible hit area for effortless mobile touch & pointer targeting */}
-                <circle cx={point.x} cy={point.y} r={18} fill="transparent" />
-
-                {/* Subtle breathing ember halo on Smart Kompromis sweet-spot points */}
-                {isCompromise && (
-                  <circle
-                    cx={point.x}
-                    cy={point.y}
-                    r={radius + 4.8}
-                    fill="none"
-                    stroke="#F59E0B"
-                    strokeWidth="1.6"
-                    className="pareto-sweet-halo"
-                  />
-                )}
-
-                {/* Focus / selected outer studio ring */}
-                {(isSelected || isHovered) && (
-                  <circle
-                    cx={point.x}
-                    cy={point.y}
-                    r={radius + 3.6}
-                    fill="none"
-                    stroke={isCompromise ? '#FF7849' : isDark ? '#34D399' : '#059669'}
-                    strokeWidth="1.85"
-                  />
-                )}
-
-                {/* Core marker dot */}
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r={radius}
-                  fill={fill}
-                  stroke={stroke}
-                  strokeWidth="1.75"
-                />
-              </g>
-            );
-          })}
+          {chartModel.points.map((point) => (
+            <ParetoPointMarker
+              key={point.plotKey}
+              point={point}
+              isDark={isDark}
+              selectedCarId={selectedCarId}
+              hoveredKey={hoveredKey}
+              setHoveredKey={setHoveredKey}
+              onSelectCar={onSelectCar}
+            />
+          ))}
         </svg>
 
-        {/* Smart edge-aware floating glassmorphic tooltip */}
         {activePoint && (
-          <div
-            role="status"
-            aria-live="polite"
-            className={`pointer-events-none absolute z-20 w-60 rounded-[12px] border p-3 backdrop-blur-md transition-opacity duration-150 ${
-              isDark
-                ? 'border-white/15 bg-[#121923]/95 text-white shadow-[0_14px_34px_rgba(0,0,0,0.48)]'
-                : 'border-border-strong bg-surface/95 text-ink shadow-[0_8px_24px_rgba(20,27,25,0.12)]'
-            }`}
-            style={{
-              left: `${Math.min(72, Math.max(2, activePoint.xPct > 56 ? activePoint.xPct - 36 : activePoint.xPct + 2.5))}%`,
-              top: `${Math.min(68, Math.max(4, activePoint.yPct < 34 ? activePoint.yPct + 8 : activePoint.yPct - 32))}%`,
-            }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className={`truncate text-[13px] font-semibold ${isDark ? 'text-white' : 'text-ink'}`}>
-                  {activePoint.match.car.brand} {activePoint.match.car.model}
-                </p>
-                <p className={`truncate text-[11.5px] ${isDark ? 'text-slate-400' : 'text-ink-secondary'}`}>
-                  {activePoint.match.car.trim} ({activePoint.match.car.year})
-                </p>
-              </div>
-              <span
-                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-                  isDark
-                    ? 'bg-[#10B981]/20 text-[#34D399]'
-                    : 'bg-spruce-50 text-spruce-700'
-                }`}
-              >
-                {activePoint.match.fulfilledCount}/{activePoint.match.totalCount}
-              </span>
-            </div>
-
-            <div
-              className={`mt-2 flex items-baseline justify-between border-t pt-1.5 tabular-nums ${
-                isDark ? 'border-white/10' : 'border-border-subtle'
-              }`}
-            >
-              <span className={`text-[13px] font-semibold ${isDark ? 'text-white' : 'text-ink'}`}>
-                {formatDkkFull(activePoint.match.effectivePriceDkk)}
-              </span>
-              <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-ink-muted'}`}>
-                {activePoint.match.priceBasis === 'used' ? 'Brugt 1–3 år' : 'Nypris'}
-              </span>
-            </div>
-
-            {activePoint.compromise && (
-              <p
-                className={`mt-1.5 rounded-md px-2 py-1 text-[11px] font-medium leading-snug ${
-                  isDark
-                    ? 'bg-[#FF5A1F]/20 text-[#FDBA74]'
-                    : 'bg-[#FFF7ED] text-[#C2410C]'
-                }`}
-              >
-                Spar {formatDkkFull(activePoint.compromise.savingsDkk)} (-
-                {Math.round(activePoint.compromise.savingsPct)} %)
-              </p>
-            )}
-
-            {onSelectCar && (
-              <p
-                className={`mt-1.5 text-[11px] font-medium ${
-                  isDark ? 'text-[#34D399]' : 'text-spruce-700'
-                }`}
-              >
-                Klik for at gå til bilen →
-              </p>
-            )}
-          </div>
+          <ParetoChartTooltip
+            activePoint={activePoint}
+            isDark={isDark}
+            hasSelectHandler={Boolean(onSelectCar)}
+          />
         )}
       </div>
     </section>
