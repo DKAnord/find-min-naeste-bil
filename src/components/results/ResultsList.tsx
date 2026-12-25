@@ -220,11 +220,11 @@ export function ResultsList({
             </p>
           </div>
 
-          <div className="mt-4 lg:hidden">
+          <div className="mt-3.5 border-t border-slate-200/75 pt-3 lg:hidden">
             <PresetBar
               searchState={searchState}
               onApplyPreset={onApplyPreset}
-              variant="grid"
+              variant="compact"
             />
           </div>
         </section>

@@ -238,7 +238,7 @@ export function App() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
           <aside
             aria-label="Kriterie-panel"
-            className="hidden lg:block sticky top-[68px] max-h-[calc(100vh-84px)] overflow-y-auto showroom-scrollbar rounded-[18px] border border-slate-200/90 bg-white p-4 shadow-[0_2px_12px_rgba(15,23,42,0.04)]"
+            className="hidden lg:block sticky top-[68px] max-h-[calc(100vh-84px)] overflow-y-auto showroom-scrollbar pr-1"
           >
             <CriteriaBuilder
               searchState={searchState}

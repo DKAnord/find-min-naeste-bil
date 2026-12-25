@@ -54,17 +54,21 @@ export function CompromiseSettings({
             aria-checked={enabled}
             aria-label="Vis smarte kompromisser"
             onClick={() => onToggleEnabled(!enabled)}
-            className={`relative mt-0.5 inline-flex h-7 w-11 shrink-0 items-center rounded-full border transition-colors ${
-              enabled
-                ? 'border-[#C2410C] bg-[#EA580C]'
-                : 'border-slate-300 bg-slate-200'
-            }`}
+            className="inline-flex min-h-[36px] shrink-0 items-center cursor-pointer"
           >
             <span
-              className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
-                enabled ? 'translate-x-5' : 'translate-x-0.5'
+              className={`relative inline-flex h-7 w-11 items-center rounded-full border transition-colors ${
+                enabled
+                  ? 'border-[#C2410C] bg-[#EA580C]'
+                  : 'border-slate-300 bg-slate-200'
               }`}
-            />
+            >
+              <span
+                className={`inline-block h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
+                  enabled ? 'translate-x-5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
           </button>
         )}
       </div>
@@ -132,7 +136,7 @@ export function CompromiseSettings({
                         maxCompromiseDrop: drop,
                       })
                     }
-                    className={`min-h-[32px] rounded-[8px] px-2.5 py-1 text-xs font-semibold transition-colors ${
+                    className={`min-h-[36px] rounded-[8px] px-3 py-1 text-xs font-semibold transition-colors ${
                       active
                         ? 'bg-[#C2410C] text-white shadow-2xs'
                         : 'bg-transparent text-ink-secondary hover:text-ink'

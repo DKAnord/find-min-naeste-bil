@@ -216,7 +216,7 @@ export function CarMatchCard({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 rounded-[12px] border border-slate-200/75 bg-[#F8FAFC] px-3.5 py-3 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-y border-slate-200/80 py-3 lg:grid-cols-4">
           <RangeMeter
             wltpRangeKm={car.wltpRangeKm}
             realWorldRangeKm={car.realWorldRangeKm}
@@ -271,7 +271,7 @@ export function CarMatchCard({
               <button
                 type="button"
                 onClick={() => setShowAllPills((v) => !v)}
-                className="inline-flex min-h-[28px] items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
               >
                 {showAllPills ? (
                   <>

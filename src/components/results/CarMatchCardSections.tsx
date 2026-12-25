@@ -95,7 +95,7 @@ export function CarOptionBreakdownBox({
   if (!pricing.hasRequiredOptions) return null;
   const paidCount = pricing.paidPackageCount;
   return (
-    <div className="mt-3.5 rounded-[12px] border border-[#BAE6FD] bg-[#F0F9FF]/75 px-3.5 py-3">
+    <div className="mt-3.5 border-t border-slate-200/80 pt-3">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0369A1]">
           <PlusCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2.1} />
@@ -170,7 +170,7 @@ export function OptionSavingsTipStrip({
 }) {
   const droppedDa = formatDroppedListDa(tip.criteriaDropped);
   return (
-    <div className="mt-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[12px] border border-[#A7F3D0] bg-[#ECFDF5]/85 px-3.5 py-2.5">
+    <div className="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-200/80 pt-2.5">
       <div className="flex items-start gap-2 min-w-0">
         <TrendingDown className="h-4 w-4 shrink-0 text-[#059669] mt-0.5" strokeWidth={2.2} />
         <p className="text-xs leading-relaxed text-[#065F46] text-pretty">
@@ -191,7 +191,7 @@ export function OptionSavingsTipStrip({
           <button
             type="button"
             onClick={() => onDropCriteria(tip.criteriaDropped)}
-            className="inline-flex min-h-[34px] items-center gap-1 rounded-[9px] border border-[#A7F3D0] bg-white px-2.5 py-1 text-xs font-semibold text-[#065F46] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded-[9px] border border-[#A7F3D0] bg-white px-2.5 py-1 text-xs font-semibold text-[#065F46] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
           >
             <X className="h-3.5 w-3.5" strokeWidth={2} />
             <span>Fravælg {droppedDa}</span>
@@ -200,7 +200,7 @@ export function OptionSavingsTipStrip({
         <button
           type="button"
           onClick={() => onInspect(tip)}
-          className="inline-flex min-h-[34px] items-center gap-1 rounded-[9px] border border-[#A7F3D0] bg-white px-2.5 py-1 text-xs font-semibold text-[#065F46] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
+          className="inline-flex min-h-[36px] items-center gap-1 rounded-[9px] border border-[#A7F3D0] bg-white px-2.5 py-1 text-xs font-semibold text-[#065F46] hover:bg-[#ECFDF5] transition-colors cursor-pointer"
         >
           <span>Se uden tilvalg</span>
           <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2} />
@@ -222,13 +222,7 @@ export function ExploratorySavingsStrip({
   onComparePair?: (baseCarId: string, altCarId: string) => void;
 }) {
   return (
-    <div
-      className={`mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[12px] border px-3.5 py-2.5 ${
-        info.isStrongCompromise
-          ? 'border-[#FDBA74]/85 bg-[#FFF7ED]'
-          : 'border-[#A7F3D0] bg-[#ECFDF5]'
-      }`}
-    >
+    <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-200/80 pt-3">
       <div className="flex items-start gap-2 min-w-0">
         <TrendingDown
           className={`h-4 w-4 shrink-0 mt-0.5 ${
@@ -294,7 +288,7 @@ export function InlineCompromiseStrip({
     .join(' og ');
 
   return (
-    <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-[12px] border border-[#FDBA74]/85 bg-[#FFF7ED] px-3.5 py-2.5">
+    <div className="mt-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-slate-200/80 pt-3">
       <div className="flex items-start gap-2 min-w-0">
         <Sparkles className="h-4 w-4 shrink-0 text-[#EA580C] mt-0.5" strokeWidth={2} />
         <p className="text-xs leading-relaxed text-[#9A3412] text-pretty">

@@ -139,7 +139,7 @@ export function CategoryShelf({
                             onClick={() => onToggleCriterion(def.id)}
                             aria-pressed={isSelected}
                             title={def.descriptionDa}
-                            className={`group inline-flex min-h-[34px] max-w-full items-center gap-1.5 rounded-full border pl-1.5 pr-2.5 py-1 text-left text-xs font-medium transition-colors duration-150 ${
+                            className={`group inline-flex min-h-[36px] max-w-full items-center gap-1.5 rounded-full border pl-2 pr-3 py-1 text-left text-xs font-medium transition-colors duration-150 ${
                               isSelected
                                 ? 'border-[#0F766E] bg-[#0F766E] text-white shadow-2xs hover:bg-[#0D9488]'
                                 : 'border-slate-200 bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:bg-slate-50'
@@ -179,7 +179,7 @@ export function CategoryShelf({
                             [category.id]: !isShowingAll,
                           }))
                         }
-                        className="mt-2.5 inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0D9488]"
+                        className="mt-2.5 inline-flex min-h-[36px] items-center gap-1 text-xs font-semibold text-[#0F766E] transition-colors hover:text-[#0D9488]"
                       >
                         {isShowingAll ? (
                           <span>Vis kun mest populære</span>

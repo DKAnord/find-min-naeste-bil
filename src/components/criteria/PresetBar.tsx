@@ -55,7 +55,7 @@ export function PresetBar({
     return (
       <div className={className}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[#54645D]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#54645D]">
             <Sparkles className="h-3.5 w-3.5 text-[#FF5A1F]" strokeWidth={2} />
             <span>Hurtigstart — prøv en dansk skabelon</span>
           </div>
@@ -133,7 +133,7 @@ export function PresetBar({
   return (
     <div className={className}>
       <div className="mb-2 flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#54645D]">
+        <span className="text-xs font-semibold text-[#54645D]">
           Hurtigstart
         </span>
         <span className="text-xs text-[#54645D]">1 klik</span>

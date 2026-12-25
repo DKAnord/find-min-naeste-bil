@@ -56,7 +56,7 @@ export function UndoToast({
           <button
             type="button"
             onClick={onUndo}
-            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[9px] bg-[#10B981] px-3 text-xs font-bold text-[#052E16] hover:bg-[#34D399] transition-colors cursor-pointer"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[9px] bg-[#10B981] px-3 text-xs font-bold text-[#052E16] hover:bg-[#34D399] transition-colors cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.2} />
             <span>Fortryd</span>

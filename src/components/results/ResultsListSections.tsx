@@ -134,7 +134,7 @@ export function ResultsToolbar({
               <select
                 value={sortBy}
                 onChange={(e) => onSelectSort(e.target.value as SortOption)}
-                className="bg-transparent pr-1 text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
+                className="min-h-[36px] bg-transparent pr-1 text-xs font-semibold text-[#0F172A] focus:outline-none cursor-pointer"
               >
                 {SORT_LABELS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -245,7 +245,7 @@ export function MustHaveBlockedSection({
   return (
     <section className="space-y-4">
       <div className="rounded-[18px] border border-[#FDBA74] bg-white p-5 sm:p-6 shadow-[0_4px_16px_rgba(15,23,42,0.05)]">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] border border-[#FDBA74]/80 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#9A3412]">
+        <div className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF7ED] border border-[#FDBA74]/80 px-2.5 py-0.5 text-xs font-semibold text-[#9A3412]">
           <Sparkles className="h-3.5 w-3.5" strokeWidth={2} />
           <span>Ingen biler opfylder alle låste krav</span>
         </div>
@@ -292,7 +292,7 @@ export function MustHaveBlockedSection({
 
       {blockedByMustHave.length > 0 && (
         <div className="space-y-3">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 px-1">
+          <h4 className="text-xs font-semibold text-slate-600 px-1">
             Tættest på dine ønsker (mangler ét eller flere låste krav)
           </h4>
           {blockedByMustHave.slice(0, 3).map((match) => (

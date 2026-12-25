@@ -57,6 +57,8 @@
     color: var(--color-ink);
     background-color: var(--color-canvas);
     overflow-x: clip;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

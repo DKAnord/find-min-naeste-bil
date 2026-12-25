@@ -153,7 +153,7 @@ export function CriterionSearchBar({
               inputRef.current?.focus();
             }}
             aria-label="Ryd søgefelt"
-            className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#54645D] transition-colors hover:bg-slate-100 hover:text-ink"
+            className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#54645D] transition-colors hover:bg-slate-100 hover:text-ink"
           >
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
@@ -173,7 +173,7 @@ export function CriterionSearchBar({
                 setIsOpen(true);
                 inputRef.current?.focus();
               }}
-              className="min-h-[30px] rounded-full border border-slate-200 bg-slate-100/90 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80 hover:text-ink"
+              className="min-h-[36px] rounded-full border border-slate-200 bg-slate-100/90 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-200/80 hover:text-ink"
             >
               {example}
             </button>
