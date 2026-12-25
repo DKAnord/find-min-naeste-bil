@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
   ALL_CARS,
@@ -270,5 +271,15 @@ describe('Catalog Validator Guardrails (Self-Test)', () => {
     expect(res.errors.some((e) => e.code === 'TOWBAR_MISSING_FOR_TOWABLE_CAR')).toBe(true);
     expect(res.errors.some((e) => e.code === 'SEVEN_SEATER_TRUNK_BEHIND_2ND_ROW')).toBe(true);
     expect(res.errors.some((e) => e.code === 'SUNROOF_GLASS_MISSING_BUNDLE')).toBe(true);
+  });
+
+  it('accepts upcoming model-year trims (e.g. 2027 MY) without hardcoded 2026 rollover failure while rejecting out-of-range years', () => {
+    const my2027: CarTrim = { ...sampleValidEv, id: 'tesla-model-y-lr-rwd-2027', year: 2027 };
+    const okRes = validateCatalog([my2027], { evCars: [my2027], iceHybridCars: [] });
+    expect(okRes.errors.some((e) => e.code === 'INVALID_YEAR')).toBe(false);
+
+    const bogusYear: CarTrim = { ...sampleValidEv, year: 2099 };
+    const badRes = validateCatalog([bogusYear], { evCars: [bogusYear], iceHybridCars: [] });
+    expect(badRes.errors.some((e) => e.code === 'INVALID_YEAR')).toBe(true);
   });
 });

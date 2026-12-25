@@ -56,9 +56,14 @@
     font-family: var(--font-sans);
     color: var(--color-ink);
     background-color: var(--color-canvas);
+    overflow-x: clip;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   /* Tabular numerals for DKK prices, range km, liters, tow weight, and match fractions */

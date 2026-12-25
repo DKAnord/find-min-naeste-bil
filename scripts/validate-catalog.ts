@@ -379,8 +379,9 @@ export function validateCatalog(
       }
     }
 
-    if (!Number.isInteger(car.year) || car.year < 2020 || car.year > 2026) {
-      addError('INVALID_YEAR', `year=${car.year} must be an integer between 2020 and 2026.`, cid);
+    const maxModelYear = Math.max(2027, new Date().getUTCFullYear() + 1);
+    if (!Number.isInteger(car.year) || car.year < 2020 || car.year > maxModelYear) {
+      addError('INVALID_YEAR', `year=${car.year} must be an integer between 2020 and ${maxModelYear}.`, cid);
     }
 
     if (!VALID_FUEL_TYPES.includes(car.fuelType)) {

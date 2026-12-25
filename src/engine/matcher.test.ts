@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { CarTrim } from '../types/car';
 import { DEFAULT_SEARCH_STATE } from '../data/criteria';
