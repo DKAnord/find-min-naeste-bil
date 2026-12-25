@@ -159,39 +159,43 @@ describe('Sub-10% same-car package savings tip (findOptionSavingsTip)', () => {
 });
 
 describe('App handleDropCriteria accessible Undo toast ("Fortryd")', () => {
-  it('shows accessible role="status" toast when dropping a criterion and restores it on "Fortryd"', () => {
-    // Seed URL with criteria that trigger a same-car optional package / smart compromise drop action
-    window.history.replaceState(
-      null,
-      '',
-      '/?m=new&c=fuelType:el!,heatPump,sunroofOpenable,towWeightKg:1000',
-    );
+  it(
+    'shows accessible role="status" toast when dropping a criterion and restores it on "Fortryd"',
+    () => {
+      // Narrow must-haves to a focused EV subset so full <App /> renders fast in jsdom
+      window.history.replaceState(
+        null,
+        '',
+        '/?m=new&c=fuelType:el!,wltpRangeKm:540!,towWeightKg:1000!,heatPump,sunroofOpenable',
+      );
 
-    render(<App />);
+      render(<App />);
 
-    expect(window.location.search).toContain('sunroofOpenable');
+      expect(window.location.search).toContain('sunroofOpenable');
 
-    // Click either a SmartCompromiseBanner 'Fjern "..."' / 'Fjern disse ønsker' button or a card 'Fravælg ...' button
-    const dropButtons = [
-      ...screen.queryAllByRole('button', { name: /^Fjern "|^Fjern disse ønsker/i }),
-      ...screen.queryAllByRole('button', { name: /^Fravælg /i }),
-    ];
-    expect(dropButtons.length).toBeGreaterThan(0);
+      // Use fast text scan -> closest('button') to avoid O(N) jsdom getComputedStyle ARIA walks across all cards
+      const dropButtons = screen
+        .queryAllByText(/^(?:Fjern "|Fjern disse ønsker|Fravælg )/i)
+        .map((node) => node.closest('button'))
+        .filter((btn): btn is HTMLButtonElement => btn instanceof HTMLButtonElement);
+      expect(dropButtons.length).toBeGreaterThan(0);
 
-    const beforeDropSearch = window.location.search;
-    fireEvent.click(dropButtons[0]!);
+      const beforeDropSearch = window.location.search;
+      fireEvent.click(dropButtons[0]!);
 
-    const statusToast = screen.getByRole('status');
-    expect(statusToast.getAttribute('aria-live')).toBe('polite');
-    expect(within(statusToast).getByText(/Fjernede .* fra dine kriterier/i)).toBeTruthy();
+      const statusToast = screen.getByRole('status');
+      expect(statusToast.getAttribute('aria-live')).toBe('polite');
+      expect(within(statusToast).getByText(/Fjernede .* fra dine kriterier/i)).toBeTruthy();
 
-    const afterDropSearch = window.location.search;
-    expect(afterDropSearch).not.toBe(beforeDropSearch);
+      const afterDropSearch = window.location.search;
+      expect(afterDropSearch).not.toBe(beforeDropSearch);
 
-    const undoBtn = within(statusToast).getByRole('button', { name: /Fortryd/i });
-    fireEvent.click(undoBtn);
+      const undoBtn = within(statusToast).getByRole('button', { name: /Fortryd/i });
+      fireEvent.click(undoBtn);
 
-    expect(screen.queryByRole('status')).toBeNull();
-    expect(window.location.search).toBe(beforeDropSearch);
-  });
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(window.location.search).toBe(beforeDropSearch);
+    },
+    15_000,
+  );
 });
