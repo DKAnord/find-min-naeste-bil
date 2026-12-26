@@ -166,7 +166,7 @@ describe('App handleDropCriteria accessible Undo toast ("Fortryd")', () => {
       window.history.replaceState(
         null,
         '',
-        '/?m=new&c=fuelType:el!,wltpRangeKm:540!,towWeightKg:1000!,heatPump,sunroofOpenable',
+        '/?m=new&c=fuelType!:el,wltpRangeKm!:540,towWeightKg!:1000,heatPump,sunroofOpenable',
       );
 
       render(<App />);

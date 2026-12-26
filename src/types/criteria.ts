@@ -143,6 +143,7 @@ export interface AddedOption {
   labelDa: string;
   priceDkk: number;
   noteDa?: string;
+  bundleKey?: string;
 }
 
 export type CriterionStatus = 'met' | 'met_via_option' | 'near_miss' | 'missed';

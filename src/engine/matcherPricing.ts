@@ -39,6 +39,7 @@ export function getOptionPricingBreakdown(match: MatchResult): OptionPricingBrea
     match.priceBasis === 'used' && match.addedOptions.length > 0;
 
   const packages: OptionPackageSummary[] = [];
+  const packageByBundleKey = new Map<string, OptionPackageSummary>();
   const packageByNormNote = new Map<string, OptionPackageSummary>();
 
   // First register paid packages
@@ -46,27 +47,35 @@ export function getOptionPricingBreakdown(match: MatchResult): OptionPricingBrea
     const isBundled = Boolean(opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX));
     if (!isBundled) {
       const cleanNote = opt.noteDa?.trim() ?? '';
+      const displayName = cleanNote || opt.labelDa;
       const pkg: OptionPackageSummary = {
-        nameDa: cleanNote || opt.labelDa,
+        nameDa: displayName,
         priceDkk: opt.priceDkk,
         criteriaIds: [opt.criterionId],
         criteriaLabelsDa: [opt.labelDa],
         isUsedEstimate: isUsedOptionEstimate,
       };
       packages.push(pkg);
+      if (opt.bundleKey) {
+        packageByBundleKey.set(opt.bundleKey, pkg);
+      }
       if (cleanNote) {
         packageByNormNote.set(cleanNote.toLowerCase(), pkg);
+      } else if (displayName) {
+        packageByNormNote.set(displayName.toLowerCase(), pkg);
       }
     }
   }
 
-  // Attach 0-kr. bundled criteria onto their parent package
+  // Attach 0-kr. bundled criteria onto their parent package (bundleKey first, then noteDa)
   for (const opt of match.addedOptions) {
     const isBundled = Boolean(opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX));
     if (!isBundled) continue;
 
     const baseNote = opt.noteDa!.slice(0, -BUNDLE_INCLUDED_SUFFIX.length).trim();
-    const parent = packageByNormNote.get(baseNote.toLowerCase());
+    const parent =
+      (opt.bundleKey ? packageByBundleKey.get(opt.bundleKey) : undefined) ??
+      packageByNormNote.get(baseNote.toLowerCase());
     if (parent) {
       if (!parent.criteriaIds.includes(opt.criterionId)) {
         parent.criteriaIds.push(opt.criterionId);

@@ -156,6 +156,7 @@ export function resolveBundleSelections(
           labelDa: item.def.shortLabelDa,
           priceDkk: 0,
           noteDa: `${parentName}${BUNDLE_INCLUDED_SUFFIX}`,
+          bundleKey: parentGroup.bundleKey,
         });
         resultsByIndex.set(item.criterionIndex, {
           criterionId: item.selected.criterionId,
@@ -181,6 +182,7 @@ export function resolveBundleSelections(
           labelDa: item.def.shortLabelDa,
           priceDkk: group.maxPriceDkk,
           noteDa: rawNote || undefined,
+          bundleKey: group.bundleKey,
         });
         const detailDa =
           group.maxPriceDkk > 0
@@ -205,6 +207,7 @@ export function resolveBundleSelections(
           labelDa: item.def.shortLabelDa,
           priceDkk: 0,
           noteDa: `${parentName}${BUNDLE_INCLUDED_SUFFIX}`,
+          bundleKey: group.bundleKey,
         });
         resultsByIndex.set(item.criterionIndex, {
           criterionId: item.selected.criterionId,

@@ -56,12 +56,19 @@ export function loadFavoritesFromStorage(): Set<string> {
   }
 }
 
+export interface UseAppPersistenceOptions {
+  onPopState?: (next: { searchState: SearchState; compareIds: string[] }) => void;
+}
+
 export function useAppPersistence(
   appTitle: string,
   searchState: SearchState,
   compareIds: string[],
   favoriteIds: Set<string>,
+  options?: UseAppPersistenceOptions,
 ): void {
+  const onPopState = options?.onPopState;
+
   useEffect(() => {
     document.title = appTitle;
   }, [appTitle]);
@@ -69,6 +76,15 @@ export function useAppPersistence(
   useEffect(() => {
     syncSearchStateToUrl(searchState, { compareIds });
   }, [searchState, compareIds]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !onPopState) return;
+    const handlePopState = () => {
+      onPopState(loadInitialUrlState());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [onPopState]);
 
   useEffect(() => {
     try {

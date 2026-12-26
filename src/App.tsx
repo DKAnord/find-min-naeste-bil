@@ -51,7 +51,24 @@ export function App() {
   const highlightTimerRef = useRef<number | null>(null);
   const appTitle = getAppTitle();
 
-  useAppPersistence(appTitle, searchState, compareIds, favoriteIds);
+  const handleUrlPopState = useCallback(
+    ({
+      searchState: nextSearchState,
+      compareIds: nextCompareIds,
+    }: {
+      searchState: SearchState;
+      compareIds: string[];
+    }) => {
+      setUndoSnapshot(null);
+      setSearchState(nextSearchState);
+      setCompareIds(nextCompareIds);
+    },
+    [],
+  );
+
+  useAppPersistence(appTitle, searchState, compareIds, favoriteIds, {
+    onPopState: handleUrlPopState,
+  });
 
   useEffect(() => {
     return () => {

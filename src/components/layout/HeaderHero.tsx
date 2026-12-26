@@ -138,7 +138,18 @@ export function HeaderHero({
       (typeof window !== 'undefined' ? window.location.href : '');
     if (!url) return;
 
-    await copyTextToClipboard(url);
+    const copied = await copyTextToClipboard(url);
+    if (!copied) {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: resolvedTitle, url });
+        } catch {
+          // User cancelled or native share failed; skip copied toast
+        }
+      }
+      return;
+    }
+
     setCopiedToast(true);
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);

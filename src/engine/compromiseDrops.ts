@@ -53,7 +53,7 @@ export function buildExplanationDa(
   return `Opfylder ${alt.fulfilledCount} af ${alt.totalCount} kriterier (du undværer ${droppedText}) — men er ${roundedPct} % billigere med ${carName} (spar ${formatDkk(savingsDkk)}).`;
 }
 
-interface OptionBundleGroup {
+export interface OptionBundleGroup {
   priceDkk: number;
   optionIndices: number[];
   criteriaIds: CriterionId[];
@@ -61,10 +61,12 @@ interface OptionBundleGroup {
 
 /**
  * Groups paid addedOptions on a baseMatch with any 0-kr. bundled options that
- * share the same package note, so dropping a paid package drops all criteria in it.
+ * share the same canonical bundleKey or package note, so dropping a paid package
+ * drops all criteria in it (including note-less bundles).
  */
-function extractOptionBundleGroups(baseMatch: MatchResult): OptionBundleGroup[] {
+export function extractOptionBundleGroups(baseMatch: MatchResult): OptionBundleGroup[] {
   const groups: OptionBundleGroup[] = [];
+  const paidByBundleKey = new Map<string, OptionBundleGroup>();
   const paidByNormNote = new Map<string, OptionBundleGroup>();
 
   baseMatch.addedOptions.forEach((opt: AddedOption, index: number) => {
@@ -76,21 +78,27 @@ function extractOptionBundleGroups(baseMatch: MatchResult): OptionBundleGroup[] 
         criteriaIds: [opt.criterionId],
       };
       groups.push(group);
+      if (opt.bundleKey) {
+        paidByBundleKey.set(opt.bundleKey, group);
+      }
       const normNote = opt.noteDa?.trim().toLowerCase();
       if (normNote) {
         paidByNormNote.set(normNote, group);
+      } else if (opt.labelDa.trim()) {
+        paidByNormNote.set(opt.labelDa.trim().toLowerCase(), group);
       }
     }
   });
 
   baseMatch.addedOptions.forEach((opt: AddedOption, index: number) => {
-    if (opt.priceDkk === 0 && opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX)) {
-      const baseNote = opt.noteDa
-        .slice(0, -BUNDLE_INCLUDED_SUFFIX.length)
-        .trim()
-        .toLowerCase();
-      const parent = paidByNormNote.get(baseNote);
-      if (parent) {
+    if (opt.priceDkk === 0 && (opt.bundleKey || opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX))) {
+      const baseNote = opt.noteDa?.endsWith(BUNDLE_INCLUDED_SUFFIX)
+        ? opt.noteDa.slice(0, -BUNDLE_INCLUDED_SUFFIX.length).trim().toLowerCase()
+        : '';
+      const parent =
+        (opt.bundleKey ? paidByBundleKey.get(opt.bundleKey) : undefined) ??
+        (baseNote ? paidByNormNote.get(baseNote) : undefined);
+      if (parent && !parent.optionIndices.includes(index)) {
         parent.optionIndices.push(index);
         if (!parent.criteriaIds.includes(opt.criterionId)) {
           parent.criteriaIds.push(opt.criterionId);
