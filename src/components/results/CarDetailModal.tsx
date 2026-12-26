@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   Heart,
   Lock,
@@ -14,6 +14,7 @@ import {
   formatDroppedListDa,
   getOptionPricingBreakdown,
 } from '../../engine';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import { BODY_TYPE_LABELS_DA, FUEL_TYPE_LABELS_DA } from '../../types/car';
 import type {
   CriterionId,
@@ -62,25 +63,14 @@ export function CarDetailModal({
   onInspectAlternative,
 }: CarDetailModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!match) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    closeButtonRef.current?.focus();
-
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKey);
-      document.body.style.overflow = prevOverflow;
-      previousFocus?.focus();
-    };
-  }, [match, onClose]);
+  useDialogFocusTrap({
+    isOpen: Boolean(match),
+    containerRef: dialogPanelRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
   const optionSavingsTip = useMemo(
     () => (match ? findOptionSavingsTip(match, { criteria: selectedCriteria }) : null),
@@ -108,7 +98,9 @@ export function CarDetailModal({
       onClick={onClose}
     >
       <div
-        className="relative flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl border-l border-slate-200"
+        ref={dialogPanelRef}
+        tabIndex={-1}
+        className="relative flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl border-l border-slate-200 focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-white/95 backdrop-blur-md px-4 py-3.5 sm:px-6">

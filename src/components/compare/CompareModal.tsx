@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { ExternalLink, Lock, Scale, X } from 'lucide-react';
 import { CRITERIA_BY_ID } from '../../data/criteria';
 import { getOptionPricingBreakdown } from '../../engine';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import type {
   MarketMode,
   MatchResult,
@@ -36,31 +37,17 @@ export function CompareModal({
   onSelectCar,
 }: CompareModalProps) {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogPanelRef = useRef<HTMLDivElement>(null);
+  const isVisible = open && items.length > 0;
 
-  useEffect(() => {
-    if (!open) return;
-    const previousFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    closeButtonRef.current?.focus();
+  useDialogFocusTrap({
+    isOpen: isVisible,
+    containerRef: dialogPanelRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = prevOverflow;
-      previousFocus?.focus();
-    };
-  }, [open, onClose]);
-
-  if (!open || items.length === 0) {
+  if (!isVisible) {
     return null;
   }
 
@@ -73,7 +60,9 @@ export function CompareModal({
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-t-[20px] sm:rounded-[20px] border border-slate-200 bg-white shadow-2xl"
+        ref={dialogPanelRef}
+        tabIndex={-1}
+        className="relative flex max-h-[92dvh] w-full max-w-6xl flex-col overflow-hidden rounded-t-[20px] sm:rounded-[20px] border border-slate-200 bg-white shadow-2xl focus:outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Obsidian Showroom Header */}
