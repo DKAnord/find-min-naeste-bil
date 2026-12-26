@@ -1,6 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { RotateCcw, Scale, SlidersHorizontal, X } from 'lucide-react';
 import '../../styles/showroom.css';
+import { useDialogFocusTrap } from '../../hooks/useDialogFocusTrap';
 import type { SearchState } from '../../types/criteria';
 import { CriteriaBuilder } from './CriteriaBuilder';
 
@@ -37,27 +38,14 @@ export function MobileCriteriaDrawer({
 }: MobileCriteriaDrawerProps) {
   const activeCount = searchState.criteria.length;
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerPanelRef = useRef<HTMLDivElement>(null);
 
-  // Escape key, initial focus & scroll lock while drawer is open
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const originalOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    closeButtonRef.current?.focus();
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+  useDialogFocusTrap({
+    isOpen,
+    containerRef: drawerPanelRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
 
   const handleReset = () => {
     if (onReset) {
@@ -120,7 +108,11 @@ export function MobileCriteriaDrawer({
           />
 
           {/* Sheet panel */}
-          <div className="showroom-drawer-sheet relative z-10 flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[22px] bg-[#F3F5F8] shadow-[var(--shadow-drawer)]">
+          <div
+            ref={drawerPanelRef}
+            tabIndex={-1}
+            className="showroom-drawer-sheet relative z-10 flex max-h-[88dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[22px] bg-[#F3F5F8] shadow-[var(--shadow-drawer)] focus:outline-none"
+          >
             {/* Grabber + sticky sheet header */}
             <div className="shrink-0 border-b border-slate-200 bg-white px-4 pb-3 pt-2.5">
               <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300" />
